@@ -36,21 +36,21 @@ export interface Assignment {
   id: string;
   studentId: string;
   subject: string;
-  teacher: string;
+  teacher?: string;
   title: string;
-  dueLabel: string;
+  dueLabel?: string;
   status: AssignmentStatus;
-  description: string;
-  tone: ColorTone;
+  description?: string;
+  tone?: ColorTone;
 }
 export interface Exam {
   id: string;
   studentId: string;
   subject: string;
   title: string;
-  teacher: string;
-  dateLabel: string;
-  time: string;
+  teacher?: string;
+  dateLabel?: string;
+  time?: string;
 }
 export interface Message {
   id: string;

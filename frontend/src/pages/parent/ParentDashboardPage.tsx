@@ -15,6 +15,7 @@ import {
   Title,
 } from "@mantine/core";
 import { StatCard } from "../../components/dashboard/StatCard";
+import { ErrorState, LoadingState } from "../../components/ui/AsyncState";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { ALL_STUDENTS_ID } from "../../constants/app";
 import { commonStrings } from "../../shared/strings/common";
@@ -26,8 +27,19 @@ interface Props {
   selectedStudentId: string;
   assignments: Assignment[];
   onStudentChange: (id: string) => void;
+  loading: boolean;
+  error: boolean;
+  onRetry: () => void;
 }
-export function ParentDashboardPage({ students, selectedStudentId, assignments, onStudentChange }: Props) {
+export function ParentDashboardPage({
+  students,
+  selectedStudentId,
+  assignments,
+  onStudentChange,
+  loading,
+  error,
+  onRetry,
+}: Props) {
   const selected = students.find((student) => student.id === selectedStudentId);
   const toDo = assignments.filter((item) => item.status === commonStrings.toDo).length;
   return (
@@ -53,11 +65,18 @@ export function ParentDashboardPage({ students, selectedStudentId, assignments, 
           />
         }
       />
+      {loading ? <LoadingState /> : error ? <ErrorState onRetry={onRetry} /> : null}
       <Alert color="orange" title={parentStrings.dashboard.attentionTitle} withCloseButton>
         {parentStrings.dashboard.attentionDescription}
       </Alert>
       <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }}>
-        <StatCard icon="✓" tone="orange" value={String(toDo)} label="משימות לביצוע" note="אחת להגשה מחר" />
+        <StatCard
+          icon="✓"
+          tone="orange"
+          value={loading ? "…" : error ? "—" : String(toDo)}
+          label="משימות לביצוע"
+          note="אחת להגשה מחר"
+        />
         <StatCard icon="▣" tone="purple" value="2" label="מבחנים קרובים" note="הבא בעוד יומיים" />
         <StatCard icon="✉" tone="blue" value="2" label="הודעות שלא נקראו" note="מהמורה לוי" />
         <StatCard icon="◷" tone="teal" value="4" label="אירועים קרובים" note="השבוע" />

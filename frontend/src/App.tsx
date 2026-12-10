@@ -4,8 +4,9 @@ import { useState } from "react";
 import { CreateAssignmentModal } from "./components/assignments/CreateAssignmentModal";
 import { assignmentStrings } from "./components/assignments/strings";
 import { ALL_STUDENTS_ID } from "./constants/app";
-import { classes, exams, students } from "./data/mockData";
+import { classes, students } from "./data/mockData";
 import { useAssignments } from "./hooks/useAssignments";
+import { useExams } from "./hooks/useExams";
 import { AppLayout } from "./layouts/AppLayout";
 import { AdminDashboardPage } from "./pages/admin/AdminDashboardPage";
 import { AssignmentsPage } from "./pages/parent/AssignmentsPage";
@@ -25,20 +26,33 @@ function App() {
   const [studentId, setStudentId] = useState(ALL_STUDENTS_ID);
   const [filter, setFilter] = useState<"הכול" | AssignmentStatus>(commonStrings.all);
   const [showCreate, setShowCreate] = useState(false);
-  const { visibleItems, complete } = useAssignments(studentId, filter);
+  const assignmentState = useAssignments(studentId, filter);
+  const examState = useExams(studentId);
+  const { visibleItems, complete } = assignmentState;
   const changeRole = (nextRole: Role) => {
     setRole(nextRole);
     setPage("סקירה");
   };
-  const markComplete = (id: string) => {
-    complete(id);
-    notifications.show({ message: assignmentStrings.completedNotification, color: "teal" });
+  const markComplete = async (id: string) => {
+    if (await complete(id)) {
+      notifications.show({ message: assignmentStrings.completedNotification, color: "teal" });
+    }
   };
   const content =
     role === "parent" ? (
-      renderParentPage(page, visibleItems, studentId, setStudentId, filter, setFilter, markComplete)
+      renderParentPage(page, assignmentState, examState, studentId, setStudentId, filter, setFilter, markComplete)
     ) : role === "student" ? (
-      <StudentDashboardPage assignments={visibleItems} exams={exams} onComplete={markComplete} />
+      <StudentDashboardPage
+        assignments={visibleItems}
+        exams={examState.items}
+        onComplete={markComplete}
+        assignmentsLoading={assignmentState.loading}
+        assignmentsError={assignmentState.error}
+        onRetryAssignments={assignmentState.retry}
+        examsLoading={examState.loading}
+        examsError={examState.error}
+        onRetryExams={examState.retry}
+      />
     ) : role === "teacher" ? (
       <TeacherDashboardPage classes={classes} onCreate={() => setShowCreate(true)} />
     ) : (
@@ -68,13 +82,15 @@ function App() {
 }
 function renderParentPage(
   page: AppPage,
-  assignments: ReturnType<typeof useAssignments>["visibleItems"],
+  assignmentState: ReturnType<typeof useAssignments>,
+  examState: ReturnType<typeof useExams>,
   studentId: string,
   setStudentId: (id: string) => void,
   filter: "הכול" | AssignmentStatus,
   setFilter: (filter: "הכול" | AssignmentStatus) => void,
   complete: (id: string) => void,
 ) {
+  const { visibleItems: assignments, loading, error, retry } = assignmentState;
   if (page === "משימות")
     return (
       <AssignmentsPage
@@ -83,9 +99,20 @@ function renderParentPage(
         filter={filter}
         onFilterChange={setFilter}
         onComplete={complete}
+        loading={loading}
+        error={error}
+        onRetry={retry}
       />
     );
-  if (page === "מבחנים") return <ExamsPage />;
+  if (page === "מבחנים")
+    return (
+      <ExamsPage
+        exams={examState.items}
+        loading={examState.loading}
+        error={examState.error}
+        onRetry={examState.retry}
+      />
+    );
   if (page === "לוח שנה") return <CalendarPage />;
   if (page === "הודעות") return <MessagesPage />;
   return (
@@ -94,6 +121,9 @@ function renderParentPage(
       selectedStudentId={studentId}
       assignments={assignments}
       onStudentChange={setStudentId}
+      loading={loading}
+      error={error}
+      onRetry={retry}
     />
   );
 }
