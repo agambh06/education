@@ -58,7 +58,7 @@ export function createApp(options: AppOptions = {}) {
     response.status(404).json({ message: "API route not found" });
   });
 
-  const handleError: ErrorRequestHandler = (error: unknown, _request, response, _next) => {
+  const handleError: ErrorRequestHandler = (error: unknown, request, response, _next) => {
     const status =
       typeof error === "object" &&
       error !== null &&
@@ -68,6 +68,17 @@ export function createApp(options: AppOptions = {}) {
       error.status < 500
         ? error.status
         : 500;
+
+    if (status >= 500) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      console.error("Unhandled API request error", {
+        method: request.method,
+        path: request.path,
+        requestId: request.get("x-vercel-id"),
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        errorMessage: message.replace(/(postgres(?:ql)?:\/\/)[^@\s]+@/gi, "$1[redacted]@"),
+      });
+    }
 
     response.status(status).json({ message: status < 500 ? "Invalid request" : "Internal server error" });
   };
