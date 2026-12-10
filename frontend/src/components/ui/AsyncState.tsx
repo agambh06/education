@@ -1,25 +1,35 @@
 import { Alert, Button, Center, Loader, Paper, Stack, Text } from "@mantine/core";
 import { commonStrings } from "../../shared/strings/common";
 
-export function LoadingState() {
+export function LoadingState({ message = commonStrings.loading }: { message?: string }) {
   return (
     <Center py="xl" role="status" aria-live="polite">
       <Stack align="center" gap="sm">
         <Loader />
-        <Text c="dimmed">{commonStrings.loading}</Text>
+        <Text c="dimmed">{message}</Text>
       </Stack>
     </Center>
   );
 }
 
-export function ErrorState({ onRetry }: { onRetry: () => void }) {
+export function ErrorState({
+  title = commonStrings.loadError,
+  message = commonStrings.loadErrorDescription,
+  onRetry,
+}: {
+  title?: string;
+  message?: string;
+  onRetry?: () => void;
+}) {
   return (
-    <Alert color="red" title={commonStrings.loadError} role="alert">
+    <Alert color="red" title={title} role="alert">
       <Stack align="flex-start" gap="sm">
-        <Text>{commonStrings.loadErrorDescription}</Text>
-        <Button color="red" variant="light" onClick={onRetry}>
-          {commonStrings.retry}
-        </Button>
+        <Text>{message}</Text>
+        {onRetry ? (
+          <Button color="red" variant="light" onClick={onRetry}>
+            {commonStrings.retry}
+          </Button>
+        ) : null}
       </Stack>
     </Alert>
   );

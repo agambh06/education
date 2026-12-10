@@ -22,9 +22,7 @@ export interface Student {
   id: string;
   firstName: string;
   lastName: string;
-  classId: string;
-  initials: string;
-  tone: ColorTone;
+  classId: string | null;
 }
 export interface SchoolClass {
   id: string;
@@ -32,25 +30,39 @@ export interface SchoolClass {
   subject?: string;
   studentCount: number;
 }
+export interface Subject {
+  id: string;
+  name: string;
+}
 export interface Assignment {
   id: string;
   studentId: string;
+  studentName: string;
   subject: string;
-  teacher?: string;
+  teacher: string;
   title: string;
-  dueLabel?: string;
+  dueAt: string;
+  dueLabel: string;
   status: AssignmentStatus;
-  description?: string;
-  tone?: ColorTone;
+  description: string;
+  tone: ColorTone;
 }
 export interface Exam {
   id: string;
-  studentId: string;
-  subject: string;
   title: string;
-  teacher?: string;
-  dateLabel?: string;
-  time?: string;
+  subject: string;
+  classId?: string;
+  studentId: string;
+  published: boolean;
+  topics: string[];
+  studyTasks: ExamStudyTask[];
+}
+export interface ExamStudyTask {
+  id: string;
+  title: string;
+  scheduledFor: string;
+  durationMins: number;
+  completed: boolean;
 }
 export interface Message {
   id: string;

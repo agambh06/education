@@ -1,34 +1,41 @@
 import { useEffect, useState } from "react";
-import { ALL_STUDENTS_ID } from "../constants/app";
-import { examsService, toExam } from "../services/examsService";
+import { examsService } from "../services/examsService";
 import type { Exam } from "../types/domain";
 
-export function useExams(selectedStudentId: string) {
-  const [items, setItems] = useState<Exam[]>([]);
-  const [fetchState, setFetchState] = useState<{ key: string; status: "loading" | "loaded" | "error" } | null>(null);
+export function useExams(enabled: boolean) {
+  const [exams, setExams] = useState<Exam[]>([]);
+  const [loadState, setLoadState] = useState<{ key: number; status: "loading" | "ready" | "error" } | null>(null);
   const [retryCount, setRetryCount] = useState(0);
-  const studentId = selectedStudentId === ALL_STUDENTS_ID ? undefined : selectedStudentId;
+  const requestKey = Number(enabled) + retryCount * 2;
+
   useEffect(() => {
     let active = true;
+    if (!enabled)
+      return () => {
+        active = false;
+      };
     examsService
-      .list(studentId)
-      .then((records) => {
+      .list()
+      .then((items) => {
         if (!active) return;
-        setItems(records.map(toExam));
-        setFetchState({ key: selectedStudentId, status: "loaded" });
+        setExams(items);
+        setLoadState({ key: requestKey, status: "ready" });
       })
       .catch(() => {
-        if (active) setFetchState({ key: selectedStudentId, status: "error" });
+        if (active) setLoadState({ key: requestKey, status: "error" });
       });
     return () => {
       active = false;
     };
-  }, [selectedStudentId, studentId, retryCount]);
-  const loading = fetchState?.key !== selectedStudentId || fetchState.status === "loading";
-  const error = fetchState?.key === selectedStudentId && fetchState.status === "error";
+  }, [enabled, requestKey]);
+
+  const loading = enabled && (loadState?.key !== requestKey || loadState.status === "loading");
+  const error = !enabled || (loadState?.key === requestKey && loadState.status === "error");
   const retry = () => {
-    setFetchState({ key: selectedStudentId, status: "loading" });
-    setRetryCount((current) => current + 1);
+    if (!enabled) return;
+    setLoadState({ key: requestKey, status: "loading" });
+    setRetryCount((count) => count + 1);
   };
-  return { items, loading, error, retry };
+
+  return { exams, loading, error, retry };
 }

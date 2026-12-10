@@ -1,30 +1,39 @@
 import type { Assignment } from "../types/domain";
 import { apiRequest } from "./apiClient";
 
-export interface AssignmentApiRecord {
+interface AssignmentResponse {
   id: string;
-  title: string;
-  subject: string;
   studentId: string;
-  status: "TODO" | "COMPLETED" | "OVERDUE";
+  studentName: string;
+  subject: string;
+  teacher: string;
+  title: string;
   dueAt: string;
+  status: "TODO" | "COMPLETED" | "OVERDUE";
+  description: string;
 }
 
-export const assignmentsService = {
-  list: (studentId?: string) =>
-    apiRequest<AssignmentApiRecord[]>(`/assignments${studentId ? `?studentId=${encodeURIComponent(studentId)}` : ""}`),
-  markComplete: (id: string) => apiRequest<AssignmentApiRecord>(`/assignments/${id}/complete`, { method: "PATCH" }),
+const assignmentStatuses: Record<AssignmentResponse["status"], Assignment["status"]> = {
+  TODO: "לביצוע",
+  COMPLETED: "הושלם",
+  OVERDUE: "באיחור",
 };
 
-export function toAssignment(record: AssignmentApiRecord): Assignment {
-  const status = { TODO: "לביצוע", COMPLETED: "הושלם", OVERDUE: "באיחור" } as const;
-  const dueDate = new Date(record.dueAt);
+function toAssignment(assignment: AssignmentResponse): Assignment {
   return {
-    ...record,
-    dueLabel: Number.isNaN(dueDate.getTime())
-      ? record.dueAt
-      : new Intl.DateTimeFormat("he-IL", { dateStyle: "medium", timeStyle: "short" }).format(dueDate),
-    status: status[record.status],
+    ...assignment,
+    dueLabel: new Intl.DateTimeFormat("he-IL", { dateStyle: "medium", timeStyle: "short" }).format(
+      new Date(assignment.dueAt),
+    ),
+    status: assignmentStatuses[assignment.status],
     tone: "blue",
   };
 }
+
+export const assignmentsService = {
+  list: async () => (await apiRequest<AssignmentResponse[]>("/assignments")).map(toAssignment),
+  markComplete: async (id: string) =>
+    toAssignment(
+      await apiRequest<AssignmentResponse>(`/assignments/${encodeURIComponent(id)}/complete`, { method: "PATCH" }),
+    ),
+};

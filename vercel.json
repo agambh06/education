@@ -1,6 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm --prefix frontend ci --include=dev && npm --prefix backend ci --include=dev",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then export DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\"; npm run prisma:migrate:deploy; fi && npm run build",
+  "outputDirectory": "frontend/dist",
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api"
+    },
     {
       "source": "/((?!api(?:/|$)|.*\\.[^/]+$).*)",
       "destination": "/index.html"
