@@ -1,8 +1,9 @@
-import { Alert, Button, SimpleGrid, Tabs, Text } from "@mantine/core";
+import { Button, SimpleGrid, Tabs } from "@mantine/core";
 import { IconDownload } from "@tabler/icons-react";
 import { AssignmentCard } from "../../components/assignments/AssignmentCard";
 import { assignmentDataStrings } from "../../components/assignments/strings";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { EmptyState, ErrorState, LoadingState } from "../../components/ui/AsyncState";
 import { commonStrings } from "../../shared/strings/common";
 import type { Assignment, AssignmentStatus } from "../../types/domain";
 import { parentStrings } from "./strings";
@@ -42,18 +43,15 @@ export function AssignmentsPage({ assignments, filter, onFilterChange, onComplet
           <Tabs.Tab value={commonStrings.overdue}>{commonStrings.overdue}</Tabs.Tab>
         </Tabs.List>
       </Tabs>
-      {error && (
-        <Alert color="red" mb="lg" title={error}>
-          <Button variant="light" size="xs" onClick={onRetry}>
-            {assignmentDataStrings.retry}
-          </Button>
-        </Alert>
-      )}
-      {loading && <Text c="dimmed">{assignmentDataStrings.loading}</Text>}
-      {!loading && !error && assignments.length === 0 && <Text c="dimmed">{assignmentDataStrings.empty}</Text>}
-      <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }}>
-        {!loading &&
-          assignments.map((assignment) => (
+      {loading ? (
+        <LoadingState message={assignmentDataStrings.loading} />
+      ) : error ? (
+        <ErrorState title={commonStrings.loadError} message={error} onRetry={onRetry} />
+      ) : assignments.length === 0 ? (
+        <EmptyState>{assignmentDataStrings.empty}</EmptyState>
+      ) : (
+        <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }}>
+          {assignments.map((assignment) => (
             <AssignmentCard
               key={assignment.id}
               assignment={assignment}
@@ -61,7 +59,8 @@ export function AssignmentsPage({ assignments, filter, onFilterChange, onComplet
               onComplete={onComplete}
             />
           ))}
-      </SimpleGrid>
+        </SimpleGrid>
+      )}
     </>
   );
 }

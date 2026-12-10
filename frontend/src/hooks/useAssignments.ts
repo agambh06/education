@@ -11,25 +11,34 @@ export function useAssignments(
   selectedStudentName?: string,
 ) {
   const [items, setItems] = useState<Assignment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setItems(await assignmentsService.list());
-    } catch {
-      setError(assignmentDataStrings.loadError);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [fetchState, setFetchState] = useState<{ key: number; status: "ready" | "error" } | null>(null);
+  const [requestKey, setRequestKey] = useState(0);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    let active = true;
+    assignmentsService
+      .list()
+      .then((assignments) => {
+        if (!active) return;
+        setItems(assignments);
+        setFetchState({ key: requestKey, status: "ready" });
+      })
+      .catch(() => {
+        if (active) setFetchState({ key: requestKey, status: "error" });
+      });
+    return () => {
+      active = false;
+    };
+  }, [requestKey]);
 
+  const loading = fetchState?.key !== requestKey;
+  const error =
+    fetchState?.key === requestKey && fetchState.status === "error" ? assignmentDataStrings.loadError : actionError;
+  const reload = useCallback(() => {
+    setActionError(null);
+    setRequestKey((key) => key + 1);
+  }, []);
   const visibleItems = useMemo(
     () =>
       items.filter(
@@ -42,13 +51,13 @@ export function useAssignments(
     [items, selectedStudentId, selectedStudentName, filter],
   );
   const complete = async (id: string) => {
-    setError(null);
+    setActionError(null);
     try {
       const updated = await assignmentsService.markComplete(id);
       setItems((current) => current.map((item) => (item.id === id ? updated : item)));
       return true;
     } catch {
-      setError(assignmentDataStrings.completeError);
+      setActionError(assignmentDataStrings.completeError);
       return false;
     }
   };

@@ -75,6 +75,10 @@ function AuthenticatedApp({ user, onLogout }: { user: AuthUser; onLogout: () => 
         exams={examState.exams}
         examsLoading={examState.loading}
         examsError={examState.error}
+        assignmentsLoading={loading}
+        assignmentsError={error}
+        onRetryAssignments={reload}
+        onRetryExams={examState.retry}
         onComplete={markComplete}
       />
     ) : role === "teacher" ? (
@@ -135,7 +139,8 @@ function renderParentPage(
         onRetry={reload}
       />
     );
-  if (page === "מבחנים") return <ExamsPage {...examState} />;
+  if (page === "מבחנים")
+    return <ExamsPage exams={examState.exams} loading={examState.loading} error={examState.error} />;
   if (page === "לוח שנה") return <CalendarPage />;
   if (page === "הודעות") return <MessagesPage userId={userId} />;
   if (page === appStrings.settings) return <LearningRemindersPage />;

@@ -1,4 +1,5 @@
-import { Alert, Badge, Box, Group, Paper, Skeleton, Stack, Text } from "@mantine/core";
+import { Badge, Box, Group, Paper, Stack, Text } from "@mantine/core";
+import { EmptyState, ErrorState, LoadingState } from "../../components/ui/AsyncState";
 import { PageHeader } from "../../components/ui/PageHeader";
 import type { Exam } from "../../types/domain";
 import { parentStrings } from "./strings";
@@ -7,26 +8,20 @@ interface Props {
   exams: Exam[];
   loading: boolean;
   error: boolean;
+  retry?: () => void;
 }
 
-export function ExamsPage({ exams, loading, error }: Props) {
+export function ExamsPage({ exams, loading, error, retry }: Props) {
   const strings = parentStrings.exams;
   return (
     <Stack gap="lg" miw={0}>
       <PageHeader {...strings} />
       {loading ? (
-        <Stack aria-label={strings.loading}>
-          <Skeleton height={72} />
-          <Skeleton height={72} />
-        </Stack>
+        <LoadingState message={strings.loading} />
       ) : error ? (
-        <Alert color="red" role="alert">
-          {strings.error}
-        </Alert>
+        <ErrorState title={strings.title} message={strings.error} onRetry={retry} />
       ) : exams.length === 0 ? (
-        <Paper withBorder p="lg">
-          <Text c="dimmed">{strings.empty}</Text>
-        </Paper>
+        <EmptyState>{strings.empty}</EmptyState>
       ) : (
         <Paper withBorder radius="md">
           {exams.map((exam) => (

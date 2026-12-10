@@ -4,7 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { assignmentStrings } from "./components/assignments/strings";
+import { assignmentDataStrings, assignmentStrings } from "./components/assignments/strings";
 import { students } from "./data/mockData";
 import { adminStrings } from "./pages/admin/strings";
 import { learningReminderStrings } from "./pages/parent/learningReminderStrings";
@@ -174,6 +174,36 @@ beforeEach(() => {
 afterEach(() => notifications.clean());
 
 describe("assignment flows", () => {
+  it("shows loading, offers retry after a failed request, and handles an empty result", async () => {
+    const baseFetch = mockParentProgress([]);
+    let requestCount = 0;
+    let failFirstRequest: ((response: Response) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((input, options) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (url.endsWith("/assignments")) {
+          requestCount += 1;
+          if (requestCount === 1) {
+            return new Promise<Response>((resolve) => {
+              failFirstRequest = resolve;
+            });
+          }
+          return Promise.resolve(Response.json([]));
+        }
+        return baseFetch(input, options);
+      }),
+    );
+    const user = await renderApp();
+    await user.click(screen.getByText(navigationStrings.assignments, { exact: true }));
+    expect(screen.getByText(assignmentDataStrings.loading)).toBeVisible();
+    failFirstRequest?.(new Response(null, { status: 503 }));
+    expect(await screen.findByText(assignmentDataStrings.loadError)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: assignmentDataStrings.retry }));
+    expect(await screen.findByText(assignmentDataStrings.empty)).toBeVisible();
+    expect(requestCount).toBe(2);
+  });
+
   it("filters assignments by each status and restores the full list", async () => {
     const user = await renderApp();
     await user.click(screen.getByText(navigationStrings.assignments, { exact: true }));
@@ -265,6 +295,37 @@ describe("exam data", () => {
 
     expect(await screen.findByText("Math: Fractions")).toBeVisible();
     expect(screen.getByText(studentStrings.preparation(50))).toBeVisible();
+  });
+
+  it("shows exam loading and error states, retries the request, and handles an empty result", async () => {
+    activeUser = users.STUDENT;
+    const baseFetch = mockParentProgress([]);
+    let requestCount = 0;
+    let failFirstRequest: ((response: Response) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((input, options) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (url.endsWith("/exams")) {
+          requestCount += 1;
+          if (requestCount === 1) {
+            return new Promise<Response>((resolve) => {
+              failFirstRequest = resolve;
+            });
+          }
+          return Promise.resolve(Response.json([]));
+        }
+        return baseFetch(input, options);
+      }),
+    );
+
+    const user = await renderApp();
+    expect(screen.getByText(studentStrings.examsLoading)).toBeVisible();
+    failFirstRequest?.(new Response(null, { status: 503 }));
+    expect(await screen.findByText(studentStrings.examsError)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: commonStrings.retry }));
+    expect(await screen.findByText(studentStrings.examsEmpty)).toBeVisible();
+    expect(requestCount).toBe(2);
   });
 });
 

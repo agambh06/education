@@ -10,4 +10,10 @@ export const commonStrings = {
   overdue: "באיחור",
   markComplete: "סימון כהושלם",
   done: "סיימתי",
+  loading: "טוענים נתונים...",
+  loadError: "לא הצלחנו לטעון את הנתונים",
+  loadErrorDescription: "בדקו את החיבור ונסו שוב.",
+  retry: "ניסיון חוזר",
+  noAssignments: "אין משימות להצגה כרגע.",
+  noExams: "אין מבחנים להצגה כרגע.",
 } as const;
