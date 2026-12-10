@@ -82,5 +82,12 @@ export const parentStrings = {
     send: "שליחת הודעה",
     conversationDetails: "מתמטיקה · נועה כהן",
     sampleReply: "תודה, נדאג לסיים את המשימה הערב.",
+    loading: "טוען שיחות...",
+    loadingMessages: "טוען הודעות...",
+    empty: "אין שיחות להצגה עדיין.",
+    emptyMessages: "אין הודעות בשיחה הזו. אפשר לשלוח הודעה ראשונה.",
+    error: "לא ניתן לטעון או לשלוח הודעות כרגע.",
+    retry: "ניסיון חוזר",
+    noConversation: "בחרו שיחה כדי לצפות בהודעות.",
   },
 } as const;

@@ -73,6 +73,20 @@ export interface Message {
   sentAt: string;
   unread?: boolean;
 }
+export interface ConversationMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+  sender: { id: string; firstName: string; lastName: string };
+}
+export interface Conversation {
+  id: string;
+  updatedAt: string;
+  members: Array<{ userId: string; user: { id: string; firstName: string; lastName: string } }>;
+  messages: ConversationMessage[];
+}
 export interface Notification {
   id: string;
   type: "assignment" | "exam" | "announcement";
