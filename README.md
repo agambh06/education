@@ -178,6 +178,10 @@ The upgrade preserves school records and revokes unverified legacy parent links.
 
 ## Development and verification
 
+See the [automated coverage inventory](docs/test-coverage.md) for the feature
+matrix and the [private AI evaluation](docs/practice-ai-evaluation.md) for the
+synthetic Hebrew question-generation experiment.
+
 Follow [AGENTS.md](AGENTS.md) and the
 [frontend conventions](agents/skills/frontend-conventions/SKILL.md) when changing
 code. Keep user-facing frontend strings in feature-local `strings.ts` files.
@@ -317,14 +321,12 @@ CI runs the suites with disposable PostgreSQL on pull requests.
 
 ### Current coverage limits
 
-The application has no configured authentication provider. Parent-link tests use
-a trusted test session resolver; production linking and reminder preference routes
-deny all requests until their trusted session dependencies are connected. Those
-denials are tested. Demo assignment authorization tests remain
-TODOs until authenticated roles and ownership checks exist; passing tests do not
-imply restricted demo data access. Assignment screens still use local mock data,
-so API loading/error coverage tests pending promises and error propagation in the
-real API client and service rather than an API-backed loading/error screen.
+Tests exercise database-backed sessions and student-owned assignment reads and
+completion. Verified parent linking and reminder preferences also have isolated
+authorization tests. Parent progress is still a fictional preview when the live
+aggregate endpoint is unavailable. The calendar and teacher publishing flow
+remain demos. See the [coverage inventory](docs/test-coverage.md) for the tested
+behavior and remaining production verification.
 
 ## Production on Vercel
 

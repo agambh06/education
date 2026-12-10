@@ -1,4 +1,5 @@
 import { DirectionProvider, MantineProvider } from "@mantine/core";
+import { Notifications, notifications } from "@mantine/notifications";
 import { onlineManager } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -23,6 +24,7 @@ function start(fetchMock: typeof fetch) {
   render(
     <DirectionProvider initialDirection="rtl">
       <MantineProvider env="test">
+        <Notifications />
         <App />
       </MantineProvider>
     </DirectionProvider>,
@@ -30,7 +32,10 @@ function start(fetchMock: typeof fetch) {
   return userEvent.setup();
 }
 
-afterEach(() => onlineManager.setOnline(true));
+afterEach(() => {
+  notifications.clean();
+  onlineManager.setOnline(true);
+});
 
 it("offers local practice during an outage without sending demo material or requiring a parent", async () => {
   onlineManager.setOnline(false);
@@ -112,4 +117,21 @@ it("loads teacher classes only when needed and retries a failed request", async 
   expect(await screen.findByText("Synthetic class")).toBeVisible();
   await waitFor(() => expect(screen.queryByText(schoolStructureStrings.loadError)).toBeNull());
   expect(fetchMock.mock.calls.map(([url]) => String(url).split("/").at(-1))).toEqual(["me", "classes", "classes"]);
+});
+
+it("keeps the session visible when logout fails and permits another attempt", async () => {
+  let attempts = 0;
+  const user = start(
+    vi.fn<typeof fetch>(async (url) => {
+      if (String(url).endsWith("/auth/me")) return Response.json({ user: profile });
+      if (String(url).endsWith("/auth/logout")) return new Response(null, { status: ++attempts === 1 ? 503 : 204 });
+      return Response.json([]);
+    }),
+  );
+  await user.click(await screen.findByRole("button", { name: appStrings.logout }));
+  expect(await screen.findByText(authStrings.logoutError)).toBeVisible();
+  expect(screen.queryByText(authStrings.title)).toBeNull();
+  await user.click(screen.getByRole("button", { name: appStrings.logout }));
+  expect(await screen.findByText(authStrings.title)).toBeVisible();
+  expect(attempts).toBe(2);
 });

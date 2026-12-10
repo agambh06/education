@@ -11,7 +11,7 @@
     "format:check": "biome format src",
     "test:unit": "node --test scripts/*.test.mjs",
     "preview": "vite preview",
-    "test": "vitest run && npm run test:parent-progress && npm run test:icons && npm run test:reminders",
+    "test": "vitest run && npm run test:unit",
     "test:watch": "vitest",
     "verify:pwa": "node scripts/verify-pwa.mjs",
     "test:pwa": "node --test scripts/pwa-status.test.mjs scripts/pwa-production.test.mjs && npm run verify:pwa",

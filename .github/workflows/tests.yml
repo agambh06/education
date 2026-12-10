@@ -22,13 +22,11 @@ jobs:
         working-directory: frontend
       - run: npm test
         working-directory: frontend
-      - run: npm run test:api-config
-        working-directory: frontend
       - run: npm run format:check
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
-      - run: npm run test:pwa
+      - run: npm run verify:pwa
         working-directory: frontend
 
   backend:

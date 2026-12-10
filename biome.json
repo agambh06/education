@@ -6,6 +6,7 @@
       "frontend/scripts/**",
       "backend/src/**",
       "backend/tests/**",
+      "backend/experiments/**",
       "backend/tsconfig.test.json",
       "backend/prisma/**",
       "backend/vitest*.config.ts",

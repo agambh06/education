@@ -1,5 +1,5 @@
-import type { Express } from "express";
 import { createHash, scryptSync } from "node:crypto";
+import type { Express } from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,9 +21,9 @@ describe("school structure routes", () => {
 
   beforeEach(async () => {
     vi.resetModules();
-    prismaMock.student.findMany.mockReset().mockResolvedValue([
-      { id: "student-1", firstName: "Noa", lastName: "Cohen", classId: "class-1" },
-    ]);
+    prismaMock.student.findMany
+      .mockReset()
+      .mockResolvedValue([{ id: "student-1", firstName: "Noa", lastName: "Cohen", classId: "class-1" }]);
     prismaMock.parentStudent.findMany.mockReset().mockResolvedValue([]);
     prismaMock.class.findMany.mockReset().mockResolvedValue([]);
     prismaMock.user.findUnique.mockReset().mockResolvedValue({
@@ -72,8 +72,12 @@ describe("school structure routes", () => {
 
     const sessionToken = cookie?.[0]?.match(/education_session=([^;]+)/)?.[1];
     expect(sessionToken).toBeDefined();
-    const studentsRequest = request(authenticatedApp).get("/api/students").set("Cookie", cookie ?? []);
-    const classesRequest = request(authenticatedApp).get("/api/classes").set("Cookie", cookie ?? []);
+    const studentsRequest = request(authenticatedApp)
+      .get("/api/students")
+      .set("Cookie", cookie ?? []);
+    const classesRequest = request(authenticatedApp)
+      .get("/api/classes")
+      .set("Cookie", cookie ?? []);
     const [students, classes] = await Promise.all([studentsRequest, classesRequest]);
 
     expect(students.status).toBe(200);
@@ -88,7 +92,11 @@ describe("school structure routes", () => {
     });
     expect(prismaMock.session.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { tokenHash: createHash("sha256").update(sessionToken ?? "").digest("hex") },
+        where: {
+          tokenHash: createHash("sha256")
+            .update(sessionToken ?? "")
+            .digest("hex"),
+        },
       }),
     );
   });
@@ -122,6 +130,17 @@ describe("school structure routes", () => {
 
     await request(unauthenticatedApp).get("/api/students").expect(401, { message: "Authentication required" });
     expect(prismaMock.student.findMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["/api/students", { classId: " " }],
+    ["/api/classes", { schoolYearId: ["one", "two"] }],
+    ["/api/subjects", { userId: "another-account" }],
+  ])("rejects malformed filters for %s before touching data", async (url, query) => {
+    const result = await request(app).get(url).query(query).expect(400);
+    expect(result.body.error.code).toBe("INVALID_QUERY");
+    expect(prismaMock.student.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.class.findMany).not.toHaveBeenCalled();
   });
 
   it("keeps unknown API paths as 404 responses without running school structure auth", async () => {

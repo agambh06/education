@@ -23,8 +23,16 @@ async function hashPassword(password: string) {
 }
 
 async function verifyPassword(password: string, encodedHash: string) {
-  const [saltHex, hashHex] = encodedHash.split(":");
-  if (!saltHex || !hashHex) return false;
+  const [saltHex, hashHex, extra] = encodedHash.split(":");
+  if (
+    !saltHex ||
+    !hashHex ||
+    extra !== undefined ||
+    !/^[a-f0-9]{32}$/i.test(saltHex) ||
+    !/^[a-f0-9]{128}$/i.test(hashHex)
+  ) {
+    return false;
+  }
   const expected = Buffer.from(hashHex, "hex");
   const actual = (await scrypt(password, Buffer.from(saltHex, "hex"), expected.length)) as Buffer;
   return expected.length === actual.length && timingSafeEqual(expected, actual);

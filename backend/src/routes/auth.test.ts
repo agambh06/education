@@ -12,11 +12,12 @@ const authMocks = vi.hoisted(() => ({
 vi.mock("../db.js", () => ({
   prisma: {
     user: { findUnique: authMocks.findUser },
+    session: { create: authMocks.createSession },
     $transaction: authMocks.transaction,
   },
 }));
 
-describe("account registration API", () => {
+describe("account authentication API", () => {
   let app: Express;
 
   beforeEach(async () => {
@@ -41,6 +42,18 @@ describe("account registration API", () => {
     const { createApp } = await import("../app.js");
     app = createApp({ resolveAuthenticatedUser: async () => null });
   });
+
+  it.each(["broken", "aa:zz", "aa:00", `${"a".repeat(32)}:zz`])(
+    "rejects a malformed stored credential without creating a session",
+    async (passwordHash) => {
+      authMocks.findUser.mockResolvedValue({ id: "user-1", passwordHash });
+      await request(app)
+        .post("/api/auth/login")
+        .send({ email: "test@example.test", password: "test-password" })
+        .expect(401, { message: "Email or password is incorrect." });
+      expect(authMocks.createSession).not.toHaveBeenCalled();
+    },
+  );
 
   it("creates the account and session together and returns a secure session cookie", async () => {
     const response = await request(app)
@@ -72,12 +85,23 @@ describe("account registration API", () => {
   it("creates a student's own independent profile within the account transaction", async () => {
     const names = { firstName: "Dana", lastName: "Levi" };
     authMocks.createUser.mockResolvedValue({ ...names, id: "student-user", role: "STUDENT" });
-    await request(app).post("/api/auth/register").send({
-      ...names, email: "student@example.com", password: "test-pass", role: "STUDENT",
-      classId: "untrusted", studentId: "another-student", parentId: "untrusted",
-    }).expect(201);
+    await request(app)
+      .post("/api/auth/register")
+      .send({
+        ...names,
+        email: "student@example.com",
+        password: "test-pass",
+        role: "STUDENT",
+        classId: "untrusted",
+        studentId: "another-student",
+        parentId: "untrusted",
+      })
+      .expect(201);
     expect(authMocks.createUser.mock.calls[0][0].data).toEqual({
-      ...names, email: "student@example.com", role: "STUDENT", passwordHash: expect.any(String),
+      ...names,
+      email: "student@example.com",
+      role: "STUDENT",
+      passwordHash: expect.any(String),
       studentProfile: { create: names },
     });
     expect(authMocks.createSession).toHaveBeenCalledWith({
@@ -86,9 +110,16 @@ describe("account registration API", () => {
   });
 
   it.each(["TEACHER", "ADMIN"])("rejects self-registration as %s", async (role) => {
-    await request(app).post("/api/auth/register").send({
-      email: "test@example.com", password: "test-pass", firstName: "Dana", lastName: "Levi", role,
-    }).expect(400);
+    await request(app)
+      .post("/api/auth/register")
+      .send({
+        email: "test@example.com",
+        password: "test-pass",
+        firstName: "Dana",
+        lastName: "Levi",
+        role,
+      })
+      .expect(400);
     expect(authMocks.transaction).not.toHaveBeenCalled();
   });
 

@@ -8,6 +8,7 @@
     "test:api": "tsx --test tests/assignments.test.ts tests/exams.test.ts tests/health.test.ts tests/learning-reminders.test.mjs",
     "test:unit": "vitest run",
     "test:watch": "vitest",
+    "evaluate:practice": "tsx experiments/practice-generation/evaluate.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:typecheck": "tsc --project tsconfig.test.json",
     "typecheck:test": "npm run test:typecheck",
@@ -32,10 +33,12 @@
     "zod": "^3.24.4"
   },
   "devDependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.103",
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.1",
     "@types/node": "^22.15.3",
     "@types/supertest": "^7.2.1",
+    "ai": "^7.1.4",
     "prisma": "^6.7.0",
     "supertest": "^7.3.2",
     "tsx": "^4.19.4",

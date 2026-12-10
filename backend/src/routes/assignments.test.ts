@@ -20,7 +20,9 @@ const assignmentSchema = z
 describe("assignment API", () => {
   let app: Express;
   let service: typeof import("../services/assignments.js").assignmentsService;
-  let currentAssignment: Awaited<ReturnType<typeof import("../services/assignments.js").assignmentsService.list>>[number];
+  let currentAssignment: Awaited<
+    ReturnType<typeof import("../services/assignments.js").assignmentsService.list>
+  >[number];
 
   beforeEach(async () => {
     vi.resetModules();
@@ -40,10 +42,11 @@ describe("assignment API", () => {
       teacher: { firstName: "יעל", lastName: "לוי" },
       student: { firstName: "נועה", lastName: "כהן" },
     } as unknown as typeof currentAssignment;
-    vi.spyOn(service, "list").mockImplementation((studentId) =>
-      Promise.resolve(studentId === currentAssignment.studentId ? [currentAssignment] : []) as ReturnType<
-        typeof service.list
-      >,
+    vi.spyOn(service, "list").mockImplementation(
+      (studentId) =>
+        Promise.resolve(studentId === currentAssignment.studentId ? [currentAssignment] : []) as ReturnType<
+          typeof service.list
+        >,
     );
     vi.spyOn(service, "complete").mockImplementation((id, studentId) => {
       if (id !== currentAssignment.id || studentId !== currentAssignment.studentId) {
@@ -132,11 +135,12 @@ describe("assignment API", () => {
     expect((await request(app).get("/api/assignments").expect(200)).body[0].status).toBe("TODO");
   });
 
-  it("rejects assignment access for a parent role", async () => {
+  it.each(["PARENT", "TEACHER", "ADMIN", "STUDENT"] as const)("denies %s without a student profile", async (role) => {
     const { createApp } = await import("../app.js");
-    const parentApp = createApp({ resolveAuthenticatedUser: async () => ({ userId: "parent-user", role: "PARENT" }) });
-    await request(parentApp).get("/api/assignments").expect(403, { message: "Student access required" });
+    const deniedApp = createApp({ resolveAuthenticatedUser: async () => ({ userId: "other-user", role }) });
+    await request(deniedApp).get("/api/assignments").expect(403, { message: "Student access required" });
+    await request(deniedApp).patch("/api/assignments/a1/complete").expect(403, { message: "Student access required" });
+    expect(service.list).not.toHaveBeenCalled();
+    expect(service.complete).not.toHaveBeenCalled();
   });
-
-  it.todo("enforces parent, student, teacher and admin assignment permissions once roles exist");
 });
