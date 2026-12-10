@@ -68,7 +68,7 @@ function AuthenticatedApp({ user, onLogout }: { user: AuthUser; onLogout: () => 
   };
   const content =
     role === "parent" ? (
-      renderParentPage(page, visibleItems, filter, setFilter, markComplete, loading, error, reload, examState)
+      renderParentPage(page, visibleItems, filter, setFilter, markComplete, loading, error, reload, examState, user.id)
     ) : role === "student" ? (
       <StudentDashboardPage
         assignments={visibleItems}
@@ -121,6 +121,7 @@ function renderParentPage(
   error: string | null,
   reload: () => void,
   examState: ReturnType<typeof useExams>,
+  userId: string,
 ) {
   if (page === "משימות")
     return (
@@ -136,7 +137,7 @@ function renderParentPage(
     );
   if (page === "מבחנים") return <ExamsPage {...examState} />;
   if (page === "לוח שנה") return <CalendarPage />;
-  if (page === "הודעות") return <MessagesPage />;
+  if (page === "הודעות") return <MessagesPage userId={userId} />;
   if (page === appStrings.settings) return <LearningRemindersPage />;
   return <ParentDashboardPage />;
 }

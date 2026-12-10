@@ -6,6 +6,7 @@ import { assignmentsRouter } from "./modules/assignments/assignments.routes.js";
 import { requireAuth, resolveAuthenticatedUser, resolveAuthenticatedUserId } from "./modules/auth/auth.middleware.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { examsRouter } from "./modules/exams/exams.routes.js";
+import { messagesRouter } from "./modules/messages/messages.routes.js";
 import { createSchoolStructureRouter } from "./modules/school-structure/school-structure.routes.js";
 import { createLearningRemindersRouter } from "./modules/notifications/learning-reminders.routes.js";
 import { LearningReminderPreferencesService } from "./modules/notifications/learning-reminders.service.js";
@@ -35,6 +36,7 @@ export function createApp(options: AppOptions = {}) {
   app.use("/api/assignments", requireAuth(resolveUser), assignmentsRouter);
   app.use("/api/notifications", requireAuth(resolveUser), notificationsRouter);
   app.use("/api/exams", requireAuth(resolveUser), examsRouter);
+  app.use("/api/messages", requireAuth(resolveUser), messagesRouter);
   app.use(
     "/api/parent-reminders",
     createLearningRemindersRouter({
