@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import { learningReminderDefaults } from "../../src/modules/notifications/learning-reminders.policy.js";
-import { LearningReminderPreferencesService } from "../../src/modules/notifications/learning-reminders.service.js";
-import { createLearningReminderPreferenceStore } from "../../src/modules/notifications/learning-reminders.store.js";
-import { createParentLinksService } from "../../src/modules/parent-links/parent-links.service.js";
+import { learningReminderDefaults } from "../../src/policies/learning-reminders.js";
+import { LearningReminderPreferencesService } from "../../src/services/learning-reminders.js";
+import { createLearningReminderPreferenceStore } from "../../src/stores/learning-reminders.js";
+import { createParentLinksService } from "../../src/services/parent-links.js";
 
 const prisma = new PrismaClient({ datasourceUrl: inject("testDatabaseUrl") });
 let at: Date;

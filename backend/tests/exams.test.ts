@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { DemoExam, DemoStudyTask } from "../src/modules/exams/exams.service.js";
+import type { DemoExam, DemoStudyTask } from "../src/services/exams.js";
 import { jsonBody, setupTestApi, type ValidationError } from "./api.js";
 
 const requestJson = setupTestApi();

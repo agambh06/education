@@ -31,7 +31,8 @@ function toAssignment(assignment: AssignmentResponse): Assignment {
 }
 
 export const assignmentsService = {
-  list: async () => (await apiRequest<AssignmentResponse[]>("/assignments")).map(toAssignment),
+  list: async (signal?: AbortSignal) =>
+    (await apiRequest<AssignmentResponse[]>("/assignments", { signal })).map(toAssignment),
   markComplete: async (id: string) =>
     toAssignment(
       await apiRequest<AssignmentResponse>(`/assignments/${encodeURIComponent(id)}/complete`, { method: "PATCH" }),

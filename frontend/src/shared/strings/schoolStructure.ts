@@ -1,3 +1,4 @@
 export const schoolStructureStrings = {
-  loadError: "לא ניתן לטעון את נתוני התלמידים והכיתות. יש לנסות שוב מאוחר יותר.",
+  loading: "טוענים את הכיתות…",
+  loadError: "לא ניתן לטעון את הכיתות. יש לנסות שוב מאוחר יותר.",
 } as const;

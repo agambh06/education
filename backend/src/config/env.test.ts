@@ -19,6 +19,7 @@ describe("environment validation", () => {
 
   it("defaults CORS to the deployed frontend in a production environment", async () => {
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("CORS_ORIGIN", undefined);
     vi.resetModules();
     const { envSchema: productionSchema } = await import("./env.js");
 
@@ -63,6 +64,12 @@ describe("environment validation", () => {
     { DATABASE_URL: databaseUrl, PORT: "1.5" },
     { DATABASE_URL: databaseUrl, PORT: "invalid" },
     { DATABASE_URL: databaseUrl, CORS_ORIGIN: "invalid" },
+    { NODE_ENV: "production", CORS_ORIGIN: "http://school.example" },
+    { CORS_ORIGIN: "https://user:password@school.example" },
+    { CORS_ORIGIN: "https://school.example/path" },
+    { CORS_ORIGIN: "https://school.example?query" },
+    { CORS_ORIGIN: "file:///home" },
+    { CORS_ORIGIN: "*" },
   ])("rejects invalid configuration: %j", (configuration) => {
     expect(envSchema.safeParse(configuration).success).toBe(false);
   });

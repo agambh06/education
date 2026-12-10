@@ -246,13 +246,15 @@ model Exam {
   studyMaterialUrl String?
   startsAt         DateTime
   publication      PublicationStatus @default(DRAFT)
-  classId          String
-  subjectId        String
-  teacherId        String
+  // Only an independent exam has a private subject instead of school references.
+  privateSubject   String?
+  classId          String?
+  subjectId        String?
+  teacherId        String?
   studentId        String
-  class            Class             @relation(fields: [classId], references: [id])
-  subject          Subject           @relation(fields: [subjectId], references: [id])
-  teacher          User              @relation(fields: [teacherId], references: [id])
+  class            Class?            @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject          Subject?          @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  teacher          User?             @relation(fields: [teacherId], references: [id], onDelete: Restrict)
   student          Student           @relation(fields: [studentId], references: [id])
   topics           ExamTopic[]
   studyPlans       StudyPlan[]
@@ -277,22 +279,71 @@ model ParentTask {
 }
 
 model ExamTopic {
-  id        String  @id @default(cuid())
+  id        String             @id @default(cuid())
   examId    String
   name      String
-  completed Boolean @default(false)
-  exam      Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  position  Int                @default(0)
+  completed Boolean            @default(false)
+  exam      Exam               @relation(fields: [examId], references: [id], onDelete: Cascade)
+  source    LearningSource?
+  questions PracticeQuestion[]
 }
 
 model StudyPlan {
-  id        String      @id @default(cuid())
+  id        String            @id @default(cuid())
   examId    String
   authorId  String
-  exam      Exam        @relation(fields: [examId], references: [id], onDelete: Cascade)
-  author    User        @relation("PlanAuthor", fields: [authorId], references: [id])
+  exam      Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  author    User              @relation("PlanAuthor", fields: [authorId], references: [id])
   tasks     StudyTask[]
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  sessions  PracticeSession[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+}
+
+model LearningSource {
+  id        String             @id @default(cuid())
+  topicId   String             @unique
+  text      String
+  createdAt DateTime           @default(now())
+  topic     ExamTopic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  questions PracticeQuestion[]
+}
+
+model PracticeSession {
+  id          String             @id @default(cuid())
+  studyPlanId String
+  startedAt   DateTime           @default(now())
+  studyPlan   StudyPlan          @relation(fields: [studyPlanId], references: [id], onDelete: Cascade)
+  questions   PracticeQuestion[]
+
+  @@index([studyPlanId, startedAt])
+}
+
+model PracticeQuestion {
+  id           String           @id @default(cuid())
+  sessionId    String
+  topicId      String
+  sourceId     String?
+  position     Int
+  correctIndex Int
+  explanation  String
+  session      PracticeSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  topic        ExamTopic        @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  source       LearningSource?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  attempt      PracticeAttempt?
+
+  @@unique([sessionId, position])
+  @@index([topicId])
+  @@index([sourceId])
+}
+
+model PracticeAttempt {
+  questionId  String           @id
+  answerIndex Int
+  correct     Boolean
+  attemptedAt DateTime         @default(now())
+  question    PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
 }
 
 model StudyTask {

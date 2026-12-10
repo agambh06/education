@@ -7,10 +7,10 @@ import { app } from "../src/app.ts";
 import {
   evaluateLearningReminder,
   learningReminderDefaults,
-} from "../src/modules/notifications/learning-reminders.policy.ts";
-import { createLearningRemindersRouter } from "../src/modules/notifications/learning-reminders.routes.ts";
-import { LearningReminderPreferencesService } from "../src/modules/notifications/learning-reminders.service.ts";
-import { PARENT_LINK_CONSENT_VERSION } from "../src/modules/parent-links/parent-links.service.ts";
+} from "../src/policies/learning-reminders.ts";
+import { createLearningRemindersRouter } from "../src/routes/learning-reminders.ts";
+import { LearningReminderPreferencesService } from "../src/services/learning-reminders.ts";
+import { PARENT_LINK_CONSENT_VERSION } from "../src/services/parent-links.ts";
 
 const DAY = 24 * 60 * 60 * 1_000;
 const NOW = new Date("2026-11-11T10:00:00.000Z");

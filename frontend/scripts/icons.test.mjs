@@ -41,7 +41,6 @@ async function loadViews() {
     export { AdminDashboardPage } from ${source("pages/admin/AdminDashboardPage.tsx")};
     export { AssignmentsPage } from ${source("pages/parent/AssignmentsPage.tsx")};
     export { ExamsPage } from ${source("pages/parent/ExamsPage.tsx")};
-    export { MessagesPage } from ${source("pages/parent/MessagesPage.tsx")};
     export { appStrings, navigationStrings } from ${source("shared/strings/app.ts")};
     export { commonStrings } from ${source("shared/strings/common.ts")};
     export { parentStrings } from ${source("pages/parent/strings.ts")};
@@ -210,15 +209,6 @@ test("parent exam API view shows loading, error, empty and exam data states", as
   assertIcons(assignments, ["download", "book-2", "clock", "user"]);
   assert.ok(assignments.includes(v.parentStrings.assignments.download));
   assert.ok(assignments.includes(assignment.title));
-});
-
-test("message composition keeps its text action and gives the icon-only send button a name", async () => {
-  const v = await views;
-  const html = v.render(v.MessagesPage);
-  assertIcons(html, ["plus", "send"]);
-  assert.ok(html.includes(v.parentStrings.messages.newMessage));
-  assert.ok(html.includes(v.parentStrings.messages.compose));
-  assertIcons(namedButton(html, v.parentStrings.messages.send), ["send"]);
 });
 
 test("assignment action branches retain completion and details text beside SVG metadata", async () => {

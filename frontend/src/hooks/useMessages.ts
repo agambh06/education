@@ -1,101 +1,52 @@
-import { useCallback, useEffect, useState } from "react";
-import type { Conversation, ConversationMessage } from "../types/domain";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "../services/apiClient";
+import type { AuthUser } from "../services/authService";
 import { messagesService } from "../services/messagesService";
+import type { Conversation, ConversationMessage } from "../types/domain";
 
-export function useMessages() {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<ConversationMessage[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadedConversationId, setLoadedConversationId] = useState<string | null>(null);
-  const [messagesRefreshKey, setMessagesRefreshKey] = useState(0);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState(false);
-
-  const refresh = useCallback(async () => {
-    try {
-      const items = await messagesService.listConversations();
-      setConversations(items);
-      setActiveId((current) =>
-        current && items.some((item) => item.id === current) ? current : (items[0]?.id ?? null),
+const key = (user: AuthUser) => ["messages", user.id, user.role] as const;
+export function useConversations(user: AuthUser) {
+  return useQuery({
+    queryKey: key(user),
+    queryFn: ({ signal }) => messagesService.listConversations(signal),
+    retry: false,
+    gcTime: 0,
+  });
+}
+export function useMessages(user: AuthUser, id: string) {
+  const client = useQueryClient();
+  const listKey = key(user);
+  const threadKey = [...listKey, id] as const;
+  const messages = useQuery({
+    queryKey: threadKey,
+    queryFn: ({ signal }) => messagesService.listMessages(id, signal),
+    retry: false,
+    gcTime: 0,
+  });
+  const send = useMutation({
+    mutationFn: (body: string) => messagesService.send(id, body),
+    retry: false,
+    onSuccess: async (message) => {
+      await Promise.all([
+        client.cancelQueries({ queryKey: listKey, exact: true }),
+        client.cancelQueries({ queryKey: threadKey, exact: true }),
+      ]);
+      client.setQueryData<ConversationMessage[]>(threadKey, (old) =>
+        old?.some(({ id: existing }) => existing === message.id) ? old : [...(old ?? []), message],
       );
-      setError(false);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const items = await messagesService.listConversations();
-        setConversations(items);
-        setActiveId(items[0]?.id ?? null);
-      } catch {
-        setError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-    void load();
-  }, []);
-  useEffect(() => {
-    if (!activeId) {
-      return;
-    }
-    let active = true;
-    messagesService
-      .listMessages(activeId)
-      .then((items) => {
-        if (active) {
-          setMessages(items);
-          setError(false);
-        }
-      })
-      .catch(() => {
-        if (active) setError(true);
-      })
-      .finally(() => {
-        if (active) setLoadedConversationId(activeId);
-      });
-    return () => {
-      active = false;
-    };
-  }, [activeId, messagesRefreshKey]);
-
-  const retry = () => {
-    setLoadedConversationId(null);
-    setMessagesRefreshKey((current) => current + 1);
-    void refresh();
-  };
-
-  const send = async (body: string): Promise<boolean> => {
-    if (!activeId || !body.trim()) return false;
-    setSending(true);
-    setError(false);
-    try {
-      const message = await messagesService.send(activeId, body.trim());
-      setMessages((current) => [...current, message]);
-      setConversations((current) =>
-        current
-          .map((conversation) =>
-            conversation.id === activeId
-              ? { ...conversation, updatedAt: message.createdAt, messages: [message] }
-              : conversation,
-          )
+      client.setQueryData<Conversation[]>(listKey, (old) =>
+        old
+          ?.map((item) => (item.id === id ? { ...item, updatedAt: message.createdAt, messages: [message] } : item))
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
       );
-      return true;
-    } catch {
-      setError(true);
-      return false;
-    } finally {
-      setSending(false);
-    }
+    },
+  });
+  const failure = messages.error ?? send.error;
+  const denied = failure instanceof ApiError && [401, 403, 404].includes(failure.status);
+  const retry = () => {
+    send.reset();
+    if (denied) void client.invalidateQueries({ queryKey: listKey, exact: true });
+    else void messages.refetch();
   };
-
-  const messagesLoading = Boolean(activeId && loadedConversationId !== activeId);
-  return { conversations, activeId, setActiveId, messages, loading, messagesLoading, sending, error, retry, send };
+  return { messages, send, denied, retry };
 }

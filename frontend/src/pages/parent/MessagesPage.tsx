@@ -1,169 +1,148 @@
-import { useState, type FormEvent } from "react";
-import { Alert, Avatar, Box, Button, Group, Loader, Paper, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
-import { IconPlus, IconSend } from "@tabler/icons-react";
+import { Avatar, Box, Button, Flex, Group, Paper, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
+import { IconSend } from "@tabler/icons-react";
+import { useState } from "react";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { useMessages } from "../../hooks/useMessages";
+import { EmptyState, ErrorState, LoadingState } from "../../components/ui/RequestState";
+import { useConversations, useMessages } from "../../hooks/useMessages";
+import type { AuthUser } from "../../services/authService";
+import type { Conversation, ConversationMessage } from "../../types/domain";
 import { parentStrings } from "./strings";
 
-function formatTime(value: string) {
-  return new Date(value).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
-}
+const strings = parentStrings.messages;
+const dateFormat = new Intl.DateTimeFormat("he-IL", { dateStyle: "short", timeStyle: "short" });
+const fullName = ({ firstName, lastName }: ConversationMessage["sender"]) => `${firstName} ${lastName}`;
+const title = (conversation: Conversation) =>
+  conversation.members.map(({ user }) => fullName(user)).join(", ") || strings.unnamed;
 
-export function MessagesPage({ userId }: { userId: string }) {
-  const [draft, setDraft] = useState("");
-  const { conversations, activeId, setActiveId, messages, loading, messagesLoading, sending, error, retry, send } =
-    useMessages();
-  const activeConversation = conversations.find((conversation) => conversation.id === activeId);
-  const otherMember = activeConversation?.members[0]?.user;
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!draft.trim() || sending) return;
-    void send(draft).then((sent) => {
-      if (sent) setDraft("");
-    });
-  };
+export function MessagesPage({ user }: { user: AuthUser }) {
+  const conversations = useConversations(user);
 
   return (
     <Stack miw={0}>
-      <PageHeader
-        eyebrow={parentStrings.messages.eyebrow}
-        title={parentStrings.messages.title}
-        description={parentStrings.messages.description}
-        action={
-          <Button leftSection={<IconPlus size={18} stroke={1.75} aria-hidden="true" />}>
-            {parentStrings.messages.newMessage}
-          </Button>
-        }
-      />
-      {error && (
-        <Alert color="red" title={parentStrings.messages.error}>
-          <Button variant="subtle" size="xs" onClick={retry}>
-            {parentStrings.messages.retry}
-          </Button>
-        </Alert>
+      <PageHeader {...strings} />
+      {conversations.isPending ? (
+        <LoadingState message={strings.loading} />
+      ) : conversations.isError ? (
+        <ErrorState message={strings.error} onRetry={() => void conversations.refetch()} />
+      ) : conversations.data.length === 0 ? (
+        <EmptyState message={strings.empty} />
+      ) : (
+        <ConversationList key={`${user.id}:${user.role}`} user={user} conversations={conversations.data} />
       )}
-      <Paper withBorder p="md">
-        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xl">
-          <Stack>
-            <TextInput placeholder={parentStrings.messages.search} aria-label={parentStrings.messages.search} />
-            {loading ? (
-              <Group justify="center" p="md">
-                <Loader size="sm" />
-                <Text>{parentStrings.messages.loading}</Text>
+    </Stack>
+  );
+}
+
+function ConversationList({ user, conversations }: { user: AuthUser; conversations: Conversation[] }) {
+  const [selected, setSelected] = useState<string>();
+  const [search, setSearch] = useState("");
+  const filter = search.trim().toLowerCase();
+  const results = conversations.filter(
+    (item) => title(item).toLowerCase().includes(filter) || item.messages[0]?.body.toLowerCase().includes(filter),
+  );
+  const active = results.find((item) => item.id === selected) ?? results[0];
+
+  return (
+    <Paper withBorder p="md">
+      <Flex gap="lg" direction={{ base: "column", sm: "row" }}>
+        <Stack miw={0} w={{ base: "100%", sm: "34%" }} gap="xs">
+          <TextInput
+            type="search"
+            placeholder={strings.search}
+            aria-label={strings.search}
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+          />
+          {!results.length && <EmptyState message={strings.noResults} />}
+          {results.map((item) => (
+            <UnstyledButton
+              key={item.id}
+              onClick={() => setSelected(item.id)}
+              aria-pressed={item.id === active?.id}
+              bg={item.id === active?.id ? "var(--mantine-color-indigo-light)" : undefined}
+              p="sm"
+            >
+              <Group wrap="nowrap">
+                <Avatar name={title(item)} color="blue" radius="xl" aria-hidden="true" />
+                <Box miw={0}>
+                  <Text fw={700} size="sm" lineClamp={2}>
+                    {title(item)}
+                  </Text>
+                  <Text c="dimmed" size="xs" lineClamp={1}>
+                    {item.messages[0]?.body}
+                  </Text>
+                </Box>
               </Group>
-            ) : conversations.length === 0 ? (
-              <Text c="dimmed" ta="center" p="md">
-                {parentStrings.messages.empty}
+            </UnstyledButton>
+          ))}
+        </Stack>
+        {active && <MessageThread key={active.id} user={user} conversation={active} />}
+      </Flex>
+    </Paper>
+  );
+}
+
+function MessageThread({ user, conversation }: { user: AuthUser; conversation: Conversation }) {
+  const [draft, setDraft] = useState("");
+  const { messages, send, denied, retry } = useMessages(user, conversation.id);
+  if (denied) return <ErrorState message={strings.noAccess} onRetry={retry} />;
+  if (messages.isPending) return <LoadingState message={strings.loadingMessages} />;
+  if (messages.isError) return <ErrorState message={strings.messagesError} onRetry={retry} />;
+
+  return (
+    <Stack flex={1} miw={0} style={{ overflowWrap: "anywhere" }}>
+      <Text fw={700}>{title(conversation)}</Text>
+      <Stack gap="sm" role="log" aria-label={title(conversation)}>
+        {!messages.data.length && <EmptyState message={strings.emptyMessages} />}
+        {messages.data.map((item) => {
+          const own = item.senderId === user.id;
+          return (
+            <Paper
+              key={item.id}
+              bg={own ? "indigo.7" : "var(--mantine-color-default-hover)"}
+              c={own ? "white" : undefined}
+              p="sm"
+              radius="md"
+              maw="90%"
+              style={{ alignSelf: own ? "flex-end" : "flex-start" }}
+            >
+              <Text fw={700} size="xs">
+                {fullName(item.sender)}
               </Text>
-            ) : (
-              conversations.map((conversation) => {
-                const member = conversation.members[0]?.user;
-                const latestMessage = conversation.messages[0];
-                const name = member ? `${member.firstName} ${member.lastName}` : "";
-                return (
-                  <Button
-                    key={conversation.id}
-                    variant={conversation.id === activeId ? "light" : "subtle"}
-                    justify="flex-start"
-                    h="auto"
-                    py="sm"
-                    onClick={() => setActiveId(conversation.id)}
-                    aria-pressed={conversation.id === activeId}
-                  >
-                    <Group wrap="nowrap">
-                      <Avatar color="blue" radius="xl">
-                        {member ? `${member.firstName[0]}${member.lastName[0]}` : "?"}
-                      </Avatar>
-                      <Box ta="right" style={{ minWidth: 0 }}>
-                        <Text fw={700} size="sm">
-                          {name}
-                        </Text>
-                        <Text c="dimmed" size="xs" lineClamp={1}>
-                          {latestMessage?.body ?? ""}
-                        </Text>
-                      </Box>
-                    </Group>
-                  </Button>
-                );
-              })
-            )}
-          </Stack>
-          <Stack gap="md" style={{ gridColumn: "span 2" }}>
-            {activeConversation && otherMember ? (
-              <>
-                <Group>
-                  <Avatar color="blue" radius="xl">
-                    {otherMember.firstName[0]}
-                    {otherMember.lastName[0]}
-                  </Avatar>
-                  <Box>
-                    <Text fw={700}>
-                      {otherMember.firstName} {otherMember.lastName}
-                    </Text>
-                  </Box>
-                </Group>
-                <Stack gap="sm" style={{ flex: 1 }}>
-                  {messagesLoading ? (
-                    <Group justify="center" p="md">
-                      <Loader size="sm" />
-                      <Text>{parentStrings.messages.loadingMessages}</Text>
-                    </Group>
-                  ) : messages.length === 0 ? (
-                    <Text c="dimmed" ta="center" p="md">
-                      {parentStrings.messages.emptyMessages}
-                    </Text>
-                  ) : (
-                    messages.map((message) => {
-                      const isCurrentUser = message.senderId === userId;
-                      return (
-                        <Paper
-                          key={message.id}
-                          bg={isCurrentUser ? "indigo.6" : "gray.1"}
-                          c={isCurrentUser ? "white" : undefined}
-                          p="sm"
-                          radius="md"
-                          maw={480}
-                          ms={isCurrentUser ? "auto" : undefined}
-                        >
-                          <Text size="sm">{message.body}</Text>
-                          <Text c={isCurrentUser ? "gray.2" : "dimmed"} size="xs" mt={4}>
-                            {formatTime(message.createdAt)}
-                          </Text>
-                        </Paper>
-                      );
-                    })
-                  )}
-                </Stack>
-              </>
-            ) : (
-              <Text c="dimmed" ta="center" p="md">
-                {parentStrings.messages.noConversation}
+              <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
+                {item.body}
               </Text>
-            )}
-            <form onSubmit={handleSubmit}>
-              <Group mt="auto" wrap="nowrap">
-                <TextInput
-                  placeholder={parentStrings.messages.compose}
-                  aria-label={parentStrings.messages.compose}
-                  value={draft}
-                  onChange={(event) => setDraft(event.currentTarget.value)}
-                  style={{ flex: 1 }}
-                  maxLength={5000}
-                />
-                <Button
-                  type="submit"
-                  aria-label={parentStrings.messages.send}
-                  loading={sending}
-                  disabled={!activeId || !draft.trim()}
-                >
-                  <IconSend size={18} stroke={1.75} aria-hidden="true" />
-                </Button>
-              </Group>
-            </form>
-          </Stack>
-        </SimpleGrid>
-      </Paper>
+              <Text size="xs" mt={4}>
+                {dateFormat.format(new Date(item.createdAt))}
+              </Text>
+            </Paper>
+          );
+        })}
+      </Stack>
+      {send.isError && <ErrorState message={strings.sendError} />}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!draft.trim() || send.isPending) return;
+          send.mutate(draft.trim(), { onSuccess: () => setDraft("") });
+        }}
+      >
+        <Group wrap="nowrap" gap="xs">
+          <TextInput
+            aria-label={strings.compose}
+            placeholder={strings.compose}
+            maxLength={5000}
+            value={draft}
+            disabled={send.isPending}
+            onChange={(event) => setDraft(event.currentTarget.value)}
+            flex={1}
+            miw={0}
+          />
+          <Button type="submit" loading={send.isPending} disabled={!draft.trim()} aria-label={strings.send}>
+            <IconSend size={18} stroke={1.75} aria-hidden="true" />
+          </Button>
+        </Group>
+      </form>
     </Stack>
   );
 }

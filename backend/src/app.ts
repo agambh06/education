@@ -1,19 +1,19 @@
-import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
-import { env } from "./config/env.js";
+import { protectApi } from "./middleware/security.js";
 import { prisma } from "./db.js";
-import { assignmentsRouter } from "./modules/assignments/assignments.routes.js";
-import { requireAuth, resolveAuthenticatedUser, resolveAuthenticatedUserId } from "./modules/auth/auth.middleware.js";
-import { authRouter } from "./modules/auth/auth.routes.js";
-import { examsRouter } from "./modules/exams/exams.routes.js";
-import { messagesRouter } from "./modules/messages/messages.routes.js";
-import { createSchoolStructureRouter } from "./modules/school-structure/school-structure.routes.js";
-import { createLearningRemindersRouter } from "./modules/notifications/learning-reminders.routes.js";
-import { LearningReminderPreferencesService } from "./modules/notifications/learning-reminders.service.js";
-import { learningReminderPreferenceStore } from "./modules/notifications/learning-reminders.store.js";
-import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
-import { createParentLinksRouter, type ParentLinksOptions } from "./modules/parent-links/parent-links.routes.js";
-import { healthRouter } from "./routes/health.routes.js";
+import { assignmentsRouter } from "./routes/assignments.js";
+import { requireAuth, resolveAuthenticatedUser, resolveAuthenticatedUserId } from "./middleware/auth.js";
+import { authRouter } from "./routes/auth.js";
+import { conversationsRouter } from "./routes/conversations.js";
+import { createPrepRouter } from "./routes/prep.js";
+import { examsRouter } from "./routes/exams.js";
+import { createSchoolStructureRouter } from "./routes/school-structure.js";
+import { createLearningRemindersRouter } from "./routes/learning-reminders.js";
+import { LearningReminderPreferencesService } from "./services/learning-reminders.js";
+import { learningReminderPreferenceStore } from "./stores/learning-reminders.js";
+import { notificationsRouter } from "./routes/notifications.js";
+import { createParentLinksRouter, type ParentLinksOptions } from "./routes/parent-links.js";
+import { healthRouter } from "./routes/health.js";
 
 type AppOptions =
   | ParentLinksOptions
@@ -29,14 +29,15 @@ export function createApp(options: AppOptions = {}) {
     "parentLinksOptions" in options ? options.parentLinksOptions : "prisma" in options ? options : undefined;
   const resolveUserId = async (request: express.Request) => (await resolveUser(request))?.userId ?? null;
 
-  app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
-  app.use(express.json());
+  protectApi(app);
+  app.use(express.json({ limit: "32kb" }));
   app.use("/api/health", healthRouter);
   app.use("/api/auth", authRouter);
+  app.use("/api/messages/conversations", requireAuth(resolveUser), conversationsRouter);
+  app.use("/api/prep", requireAuth(resolveUser), createPrepRouter(prisma));
   app.use("/api/assignments", requireAuth(resolveUser), assignmentsRouter);
   app.use("/api/notifications", requireAuth(resolveUser), notificationsRouter);
   app.use("/api/exams", requireAuth(resolveUser), examsRouter);
-  app.use("/api/messages", requireAuth(resolveUser), messagesRouter);
   app.use(
     "/api/parent-reminders",
     createLearningRemindersRouter({
@@ -70,16 +71,19 @@ export function createApp(options: AppOptions = {}) {
         : 500;
 
     if (status >= 500) {
-      const message = error instanceof Error ? error.message : "Unknown error";
+      // Preserve request tracing without logging Prisma arguments, messages, or pasted material.
+      const schoolRead = ["/api/classes", "/api/students", "/api/subjects"].includes(request.path);
+      const message = schoolRead && error instanceof Error && error.name === "Error"
+        ? error.message.replace(/(postgres(?:ql)?:\/\/)[^@\s]+@/gi, "$1[redacted]@")
+        : "Internal server error";
       console.error("Unhandled API request error", {
         method: request.method,
-        path: request.path,
+        path: schoolRead ? request.path : request.route?.path ?? "/api",
         requestId: request.get("x-vercel-id"),
         errorName: error instanceof Error ? error.name : "UnknownError",
-        errorMessage: message.replace(/(postgres(?:ql)?:\/\/)[^@\s]+@/gi, "$1[redacted]@"),
+        errorMessage: message,
       });
     }
-
     response.status(status).json({ message: status < 500 ? "Invalid request" : "Internal server error" });
   };
 

@@ -199,7 +199,7 @@ describe("assignment flows", () => {
     expect(screen.getByText(assignmentDataStrings.loading)).toBeVisible();
     failFirstRequest?.(new Response(null, { status: 503 }));
     expect(await screen.findByText(assignmentDataStrings.loadError)).toBeVisible();
-    await user.click(screen.getByRole("button", { name: assignmentDataStrings.retry }));
+    await user.click(screen.getByRole("button", { name: commonStrings.retry }));
     expect(await screen.findByText(assignmentDataStrings.empty)).toBeVisible();
     expect(requestCount).toBe(2);
   });

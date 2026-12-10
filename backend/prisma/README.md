@@ -12,6 +12,9 @@ This repository previously had a Prisma schema but no tracked migration history.
 and disabled exam/activity sharing scopes to those links.
 `20261117130000_auth_sessions` adds password hashes and server-side sessions for
 account authentication. Apply it before deploying code that enables registration.
+`20261210000000_independent_exam_practice` adds private student exams, learning
+sources and practice history while preserving existing school exam references.
+See the [data model, migration and rollback notes](../../docs/student-practice-data.md).
 The baseline is required for new databases. Never run it over existing tables.
 
 ## Existing database with the original schema

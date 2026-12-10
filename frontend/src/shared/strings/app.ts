@@ -29,6 +29,7 @@ export const navigationStrings = {
   overview: "סקירה",
   assignments: "משימות",
   exams: "מבחנים",
+  examPrep: "הכנה למבחן",
   calendar: "לוח שנה",
   messages: "הודעות",
   classes: "הכיתות שלי",

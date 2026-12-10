@@ -12,6 +12,9 @@ describe("database configuration and verification failures", () => {
     const statements = queryRaw.mock.calls.map(([query]) => query.join(" "));
     expect(statements).toContain('SELECT "id", "passwordHash" FROM "User" WHERE false');
     expect(statements).toContain('SELECT "id", "tokenHash", "userId", "expiresAt" FROM "Session" WHERE false');
+    for (const table of ["Exam", "LearningSource", "PracticeSession", "PracticeQuestion", "PracticeAttempt"]) {
+      expect(statements).toContainEqual(expect.stringContaining(`FROM "${table}" WHERE false`));
+    }
   });
 
   it("requires explicit database configuration without silently falling back", () => {

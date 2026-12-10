@@ -3,6 +3,6 @@ import { apiRequest } from "./apiClient";
 
 export const schoolStructureService = {
   listStudents: () => apiRequest<Student[]>("/students"),
-  listClasses: () => apiRequest<SchoolClass[]>("/classes"),
+  listClasses: (signal?: AbortSignal) => apiRequest<SchoolClass[]>("/classes", { signal }),
   listSubjects: () => apiRequest<Subject[]>("/subjects"),
 };

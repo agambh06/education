@@ -7,7 +7,7 @@ import {
   createParentLinksService,
   PARENT_LINK_CONSENT_VERSION,
   ParentLinkError,
-} from "../../src/modules/parent-links/parent-links.service.js";
+} from "../../src/services/parent-links.js";
 
 const prisma = new PrismaClient({ datasourceUrl: inject("testDatabaseUrl") });
 let at: Date;

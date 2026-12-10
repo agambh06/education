@@ -1,5 +1,6 @@
 import { Avatar, Box, Divider, NavLink, Stack, Text, ThemeIcon } from "@mantine/core";
 import {
+  IconBooks,
   IconCalendarEvent,
   IconChecklist,
   IconHome,
@@ -33,6 +34,7 @@ const nav: Record<Role, AppPage[]> = {
   ],
   student: [
     navigationStrings.overview,
+    navigationStrings.examPrep,
     navigationStrings.assignments,
     navigationStrings.exams,
     navigationStrings.calendar,
@@ -53,6 +55,7 @@ const nav: Record<Role, AppPage[]> = {
   ],
 };
 const icons: Record<AppPage, ReactNode> = {
+  [navigationStrings.examPrep]: <IconBooks size={18} stroke={1.75} aria-hidden="true" />,
   סקירה: <IconHome size={18} stroke={1.75} aria-hidden="true" />,
   משימות: <IconChecklist size={18} stroke={1.75} aria-hidden="true" />,
   מבחנים: <IconWriting size={18} stroke={1.75} aria-hidden="true" />,

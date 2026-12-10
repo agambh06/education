@@ -1,13 +1,11 @@
 export const studentStrings = {
-  eyebrow: "היום שלך",
-  title: "שלום נועה",
+  eyebrow: "משימות ומבחנים",
+  title: "היום שלי",
+  openPrep: "התחלת הכנה למבחן",
   completionSummary: (completed: number, total: number) =>
     `${completed} מתוך ${total} משימות הושלמו — ממשיכים בקצב שלך.`,
   taskHeading: "מה עושים היום?",
   taskSubheading: "צעדים קטנים שמקרבים אותך למטרה.",
-  parentTaskHeading: "מההורים שלך",
-  parentTaskSubheading: "משימה אישית שתכננתם יחד.",
-  parentTask: "לתרגל אוצר מילים",
   upcomingExams: "מבחנים קרובים",
   examsLoading: "טוען מבחנים...",
   examsError: "לא ניתן לטעון את המבחנים כרגע.",

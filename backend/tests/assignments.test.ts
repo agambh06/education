@@ -5,7 +5,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 process.env.NODE_ENV = "test";
 process.env.DATABASE_URL ??= "postgresql://test:test@127.0.0.1:1/education_api_test";
 
-const { createAssignmentsService } = await import("../src/modules/assignments/assignments.service.js");
+const { createAssignmentsService } = await import("../src/services/assignments.js");
 
 const assignment = {
   id: "assignment-1",

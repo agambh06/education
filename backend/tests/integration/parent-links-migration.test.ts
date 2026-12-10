@@ -33,6 +33,11 @@ async function schoolData() {
     `,
     prisma.$queryRaw`SELECT * FROM "Subject" ORDER BY "id"`,
     prisma.$queryRaw`SELECT * FROM "Assignment" ORDER BY "id"`,
+    prisma.$queryRaw`
+      SELECT "id", "title", "classId", "subjectId", "teacherId", "studentId", "startsAt", "publication"
+      FROM "Exam" ORDER BY "id"
+    `,
+    prisma.$queryRaw`SELECT "id", "examId", "name", "completed" FROM "ExamTopic" ORDER BY "id"`,
   ]);
 }
 
@@ -69,10 +74,19 @@ beforeAll(async () => {
       ('assignment', 'Preserved lesson', 'Keep this content', '2026-12-01',
        'class', 'subject', 'teacher', 'student', CURRENT_TIMESTAMP)
   `;
+  await prisma.$executeRaw`
+    INSERT INTO "Exam" ("id", "title", "startsAt", "classId", "subjectId", "teacherId", "studentId")
+    VALUES ('legacy-exam', 'Preserved exam', '2026-12-01', 'class', 'subject', 'teacher', 'student')
+  `;
+  await prisma.$executeRaw`
+    INSERT INTO "ExamTopic" ("id", "examId", "name", "completed")
+    VALUES ('legacy-topic', 'legacy-exam', 'Fractions', TRUE)
+  `;
   originalSchoolData = await schoolData();
   await applyMigration("20261112000100_verified_parent_links");
   await applyMigration("20261117000000_learning_reminder_preferences");
   await applyMigration("20261117130000_auth_sessions");
+  await applyMigration("20261210000000_independent_exam_practice");
 });
 
 afterAll(async () => {
@@ -88,6 +102,7 @@ afterAll(async () => {
 describe("verified parent link migration from the existing school schema", () => {
   it("preserves school data and revokes legacy associations without granting verified access", async () => {
     expect(await schoolData()).toEqual(originalSchoolData);
+    expect(await prisma.exam.count({ where: { privateSubject: { not: null } } })).toBe(0);
     const legacy = await prisma.parentStudent.findUniqueOrThrow({
       where: { parentId_studentId: { parentId: "parent", studentId: "student" } },
     });

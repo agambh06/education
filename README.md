@@ -9,12 +9,13 @@ a PostgreSQL/Prisma data model are maintained alongside it.
 
 | Layer | Implementation | Current data flow |
 | --- | --- | --- |
-| Frontend | React, TypeScript, Mantine, Vite | Email/password sign-in gates the application. Assignment/exam screens use demo data. Parent progress uses a protected aggregate contract with an explicit fictional demo. |
-| API client | `frontend/src/services/` | Typed services include the session cookie and handle authentication, parent progress, and reminder capability status. Existing assignment screens still use demo state. |
-| Backend | Express, TypeScript, Zod | Email/password authentication issues database-backed sessions. Assignments/exams and notifications use demo data. Parent linking and reminder preferences use Prisma behind trusted authentication boundaries. |
-| Database | PostgreSQL, Prisma | Models users, hashed session tokens, optional student school membership, verified parent links, reminder preferences, and the school/learning domain. Existing demo assignment/exam services remain in memory. |
+| Frontend | React, TypeScript, Mantine, Vite | Students can create exams, paste study material, practice, and review progress in their account or try a temporary demo. Messaging uses existing conversations. The parent summary has a fictional demo. |
+| API client | `frontend/src/services/` and feature services | Typed services use credentialed requests. React Query scopes student practice, assignments, classes, and messages to the signed-in account. |
+| Backend | Express, TypeScript, Zod | Authenticated routes serve private exam preparation, assignments, and messaging. The legacy exam and notification routes serve demo data. |
+| Database | PostgreSQL, Prisma | Stores users, sessions, classes, assignments, private exam preparation, conversations, verified parent links, and reminder preferences. |
 
-Registration creates a parent account. Login sessions use a 14-day HttpOnly
+Registration supports parent and student accounts. Students can register without a
+school, class, or linked parent. Login sessions use a 14-day HttpOnly
 cookie and store only a SHA-256 hash of the session token. `SameSite=Lax` is the
 default; configure `AUTH_COOKIE_SAME_SITE=none` only when the frontend and API
 are cross-site and served over HTTPS. Authentication does not verify a person's
@@ -28,9 +29,19 @@ come from reviewed, trusted verification. Existing demo routes remain separate.
 
 The API exposes `/api/health`, `/api/auth/register`, `/api/auth/login`,
 `/api/auth/me`, `/api/auth/logout`, `/api/assignments`, `/api/exams`,
-`/api/notifications`, `/api/parent-links`, and `/api/parent-reminders`. Assignment
-completion, exam publication, preparation, and study-task endpoints operate on
-the backend's in-memory data.
+`/api/notifications`, `/api/parent-links`, and `/api/parent-reminders`.
+`/api/prep` stores private student practice and progress. See the
+[student exam preparation brief](docs/student-exam-preparation.md) and
+[data model and API](docs/student-practice-data.md).
+`/api/messages/conversations` lists and writes messages for existing members.
+
+The API sends security headers and marks responses private and uncached.
+It validates an exact frontend origin and requires HTTPS for production origins.
+Explicit requests from other origins receive HTTP 403. JSON requests are capped
+at 32 KiB. A per-process limit of 180 API requests per minute per IP applies,
+including a shared limit of 10 login and registration attempts per minute.
+Separate server instances count requests independently. Store credentials in
+server environment variables and keep them out of frontend build settings.
 
 The PWA caches the built application shell and local static assets after an online
 visit. It offers an update prompt before reloading. API responses, writes,
@@ -67,8 +78,12 @@ frontend/
   scripts/               PWA lifecycle tests and build-artifact verification
   public/                Icons and static assets
 backend/
-  src/modules/           Assignment, exam, and notification routes/services
-  src/routes/            Health endpoint
+  src/routes/            Express endpoints and colocated route tests
+  src/services/          Domain logic and persistence
+  src/middleware/        Request authentication and API safeguards
+  src/policies/          Domain rules
+  src/stores/            Data access
+  src/types/             Shared domain types
   src/config/            Environment validation
   prisma/schema.prisma   PostgreSQL data model
 api/index.mjs            Vercel entry point for the Express API
@@ -391,5 +406,5 @@ checks the tracked migration history.
 
 Parent linking and reminder preferences still require trusted authentication and
 reviewed verification providers; database provisioning does not enable these gates.
-Assignment/exam routes continue to use demo data. `prisma:migrate` is local-only
+The legacy exam routes continue to use demo data. `prisma:migrate` is local-only
 (`migrate dev`); production uses `prisma:migrate:deploy` (`migrate deploy`).

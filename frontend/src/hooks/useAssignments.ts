@@ -1,66 +1,73 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { assignmentDataStrings } from "../components/assignments/strings";
 import { ALL_STUDENTS_ID } from "../constants/app";
+import { ApiError } from "../services/apiClient";
 import { assignmentsService } from "../services/assignmentsService";
+import type { AuthUser } from "../services/authService";
 import { commonStrings } from "../shared/strings/common";
 import type { Assignment, AssignmentStatus } from "../types/domain";
 
 export function useAssignments(
+  user: AuthUser,
   selectedStudentId: string,
   filter: "הכול" | AssignmentStatus,
   selectedStudentName?: string,
 ) {
-  const [items, setItems] = useState<Assignment[]>([]);
-  const [fetchState, setFetchState] = useState<{ key: number; status: "ready" | "error" } | null>(null);
-  const [requestKey, setRequestKey] = useState(0);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const client = useQueryClient();
+  const queryKey = ["assignments", user.id, user.role] as const;
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => assignmentsService.list(signal),
+    enabled: user.role === "STUDENT" || user.role === "PARENT",
+    retry: false,
+  });
+  const completion = useMutation({
+    mutationFn: assignmentsService.markComplete,
+    retry: false,
+    onSuccess: async (updated) => {
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<Assignment[]>(queryKey, (current) =>
+        current?.map((item) => (item.id === updated.id ? updated : item)),
+      );
+    },
+  });
 
-  useEffect(() => {
-    let active = true;
-    assignmentsService
-      .list()
-      .then((assignments) => {
-        if (!active) return;
-        setItems(assignments);
-        setFetchState({ key: requestKey, status: "ready" });
-      })
-      .catch(() => {
-        if (active) setFetchState({ key: requestKey, status: "error" });
-      });
-    return () => {
-      active = false;
-    };
-  }, [requestKey]);
-
-  const loading = fetchState?.key !== requestKey;
-  const error =
-    fetchState?.key === requestKey && fetchState.status === "error" ? assignmentDataStrings.loadError : actionError;
-  const reload = useCallback(() => {
-    setActionError(null);
-    setRequestKey((key) => key + 1);
-  }, []);
-  const visibleItems = useMemo(
-    () =>
-      items.filter(
-        (item) =>
-          (selectedStudentId === ALL_STUDENTS_ID ||
-            item.studentId === selectedStudentId ||
-            (selectedStudentName !== undefined && item.studentName.startsWith(selectedStudentName))) &&
-          (filter === commonStrings.all || item.status === filter),
-      ),
-    [items, selectedStudentId, selectedStudentName, filter],
+  const failure = query.error ?? completion.error;
+  const denied = failure instanceof ApiError && [401, 403].includes(failure.status);
+  const items = query.isError || denied ? [] : (query.data ?? []);
+  const visibleItems = items.filter(
+    (item) =>
+      (selectedStudentId === ALL_STUDENTS_ID ||
+        item.studentId === selectedStudentId ||
+        (selectedStudentName !== undefined && item.studentName.startsWith(selectedStudentName))) &&
+      (filter === commonStrings.all || item.status === filter),
   );
+
   const complete = async (id: string) => {
-    setActionError(null);
     try {
-      const updated = await assignmentsService.markComplete(id);
-      setItems((current) => current.map((item) => (item.id === id ? updated : item)));
+      await completion.mutateAsync(id);
       return true;
     } catch {
-      setActionError(assignmentDataStrings.completeError);
       return false;
     }
   };
 
-  return { visibleItems, complete, loading, error, reload };
+  const reload = () => {
+    completion.reset();
+    void query.refetch();
+  };
+
+  return {
+    visibleItems,
+    complete,
+    loading: query.isLoading,
+    error: denied
+      ? assignmentDataStrings.denied
+      : query.isError
+        ? assignmentDataStrings.loadError
+        : completion.isError
+          ? assignmentDataStrings.completeError
+          : null,
+    reload: denied ? undefined : reload,
+  };
 }

@@ -64,15 +64,6 @@ export interface ExamStudyTask {
   durationMins: number;
   completed: boolean;
 }
-export interface Message {
-  id: string;
-  teacher: string;
-  initials: string;
-  preview: string;
-  body: string;
-  sentAt: string;
-  unread?: boolean;
-}
 export interface ConversationMessage {
   id: string;
   conversationId: string;
@@ -84,7 +75,7 @@ export interface ConversationMessage {
 export interface Conversation {
   id: string;
   updatedAt: string;
-  members: Array<{ userId: string; user: { id: string; firstName: string; lastName: string } }>;
+  members: Array<{ userId: string; user: ConversationMessage["sender"] }>;
   messages: ConversationMessage[];
 }
 export interface Notification {
@@ -108,6 +99,7 @@ export interface StudyTask {
   source: TaskSource;
 }
 export type AppPage =
+  | "הכנה למבחן"
   | "סקירה"
   | "משימות"
   | "מבחנים"

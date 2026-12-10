@@ -1,12 +1,16 @@
-import { Alert, Center, Loader, Text, useMantineColorScheme } from "@mantine/core";
+import { Button, Center, Container, Stack, useMantineColorScheme } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { useEffect, useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
 import { CreateAssignmentModal } from "./components/assignments/CreateAssignmentModal";
 import { assignmentStrings } from "./components/assignments/strings";
+import { ErrorState, LoadingState } from "./components/ui/RequestState";
 import { ALL_STUDENTS_ID } from "./constants/app";
-import { useExams } from "./hooks/useExams";
+import { ExamPrepPage } from "./features/exam-prep/ExamPrepPage";
 import { useAssignments } from "./hooks/useAssignments";
+import { useExams } from "./hooks/useExams";
 import { useSchoolStructure } from "./hooks/useSchoolStructure";
+import { useSession } from "./hooks/useSession";
 import { AppLayout } from "./layouts/AppLayout";
 import { AdminDashboardPage } from "./pages/admin/AdminDashboardPage";
 import { AuthPage } from "./pages/auth/AuthPage";
@@ -19,73 +23,139 @@ import { MessagesPage } from "./pages/parent/MessagesPage";
 import { ParentDashboardPage } from "./pages/parent/ParentDashboardPage";
 import { StudentDashboardPage } from "./pages/student/StudentDashboardPage";
 import { TeacherDashboardPage } from "./pages/teacher/TeacherDashboardPage";
-import { type AuthUser, authService } from "./services/authService";
-import { appStrings } from "./shared/strings/app";
+import type { AuthUser } from "./services/authService";
+import { appStrings, navigationStrings as nav } from "./shared/strings/app";
 import { commonStrings } from "./shared/strings/common";
 import { schoolStructureStrings } from "./shared/strings/schoolStructure";
 import type { AppPage, AssignmentStatus, Role } from "./types/domain";
 
-function App() {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+export default function App() {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          // The local demo works offline. Never queue a personal write for a later login.
+          queries: { networkMode: "always", staleTime: 30_000, retry: false, refetchOnWindowFocus: false },
+          mutations: { networkMode: "always", retry: false },
+        },
+      }),
+  );
+  return (
+    <QueryClientProvider client={client}>
+      <SessionGate />
+    </QueryClientProvider>
+  );
+}
 
-  useEffect(() => {
-    authService
-      .current()
-      .then(({ user: currentUser }) => setUser(currentUser))
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) {
+function SessionGate() {
+  const { session, setUser, logout } = useSession();
+  const [demo, setDemo] = useState(false);
+  if (demo) {
+    return (
+      <Container size="lg" py="lg" dir="rtl">
+        <Button mb="lg" variant="subtle" onClick={() => setDemo(false)}>
+          {authStrings.backToLogin}
+        </Button>
+        <ExamPrepPage userId="demo" initialDemo />
+      </Container>
+    );
+  }
+  if (session.isPending)
     return (
       <Center h="100vh">
-        <Text>
-          <Loader size="sm" mr="sm" />
-          {authStrings.loading}
-        </Text>
+        <LoadingState message={authStrings.loading} />
+      </Center>
+    );
+  if (session.isError) {
+    return (
+      <Center h="100vh">
+        <Stack>
+          <ErrorState message={authStrings.sessionError} onRetry={() => void session.refetch()} />
+          <Button variant="light" onClick={() => setDemo(true)}>
+            {authStrings.tryDemo}
+          </Button>
+        </Stack>
       </Center>
     );
   }
-  if (!user) return <AuthPage onAuthenticated={setUser} />;
-  return <AuthenticatedApp user={user} onLogout={() => setUser(null)} />;
+  if (!session.data) return <AuthPage onAuthenticated={setUser} onTryDemo={() => setDemo(true)} />;
+  return (
+    <AuthenticatedApp
+      key={session.data.id}
+      user={session.data}
+      onLogout={() => {
+        if (!logout.isPending)
+          logout.mutate(undefined, {
+            onError: () => notifications.show({ message: authStrings.logoutError, color: "red" }),
+          });
+      }}
+    />
+  );
 }
 
 function AuthenticatedApp({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
-  const role: Role = user.role.toLowerCase() as Role;
-  const [page, setPage] = useState<AppPage>("סקירה");
+  const role = user.role.toLowerCase() as Role;
+  const [page, setPage] = useState<AppPage>(nav.overview);
   const { colorScheme, toggleColorScheme } = useMantineColorScheme();
-  const [filter, setFilter] = useState<"הכול" | AssignmentStatus>(commonStrings.all);
+  const [filter, setFilter] = useState<typeof commonStrings.all | AssignmentStatus>(commonStrings.all);
   const [showCreate, setShowCreate] = useState(false);
-  const examState = useExams(role === "student");
-  const { visibleItems, complete, loading, error, reload } = useAssignments(ALL_STUDENTS_ID, filter);
-  const { classes, error: schoolStructureError } = useSchoolStructure();
+  const exams = useExams(user);
+  const assignments = useAssignments(user, ALL_STUDENTS_ID, filter);
+  const classes = useSchoolStructure(user);
 
   const markComplete = async (id: string) => {
-    if (await complete(id)) {
+    if (await assignments.complete(id)) {
       notifications.show({ message: assignmentStrings.completedNotification, color: "teal" });
     }
   };
-  const content =
-    role === "parent" ? (
-      renderParentPage(page, visibleItems, filter, setFilter, markComplete, loading, error, reload, examState, user.id)
-    ) : role === "student" ? (
+
+  function renderPage() {
+    if (page === nav.messages && (role === "teacher" || role === "parent")) return <MessagesPage user={user} />;
+    if (role === "admin") return <AdminDashboardPage />;
+    if (role === "teacher")
+      return (
+        <>
+          {classes.isError && (
+            <ErrorState message={schoolStructureStrings.loadError} onRetry={() => void classes.refetch()} />
+          )}
+          {classes.isLoading && <LoadingState message={schoolStructureStrings.loading} />}
+          <TeacherDashboardPage
+            classes={classes.isError ? [] : (classes.data ?? [])}
+            onCreate={() => setShowCreate(true)}
+          />
+        </>
+      );
+    if (page === nav.assignments)
+      return (
+        <AssignmentsPage
+          assignments={assignments.visibleItems}
+          filter={filter}
+          onFilterChange={setFilter}
+          onComplete={markComplete}
+          loading={assignments.loading}
+          error={assignments.error}
+          onRetry={assignments.reload}
+        />
+      );
+    if (page === nav.exams) return <ExamsPage {...exams} />;
+    if (page === nav.calendar) return <CalendarPage />;
+    if (role === "parent") return page === appStrings.settings ? <LearningRemindersPage /> : <ParentDashboardPage />;
+    if (page === nav.examPrep) return <ExamPrepPage userId={user.id} />;
+    return (
       <StudentDashboardPage
-        assignments={visibleItems}
-        exams={examState.exams}
-        examsLoading={examState.loading}
-        examsError={examState.error}
-        assignmentsLoading={loading}
-        assignmentsError={error}
-        onRetryAssignments={reload}
-        onRetryExams={examState.retry}
+        assignments={assignments.visibleItems}
+        assignmentsLoading={assignments.loading}
+        assignmentsError={assignments.error}
+        onRetryAssignments={assignments.reload}
+        exams={exams.exams}
+        examsLoading={exams.loading}
+        examsError={exams.error}
+        onRetryExams={exams.onRetry}
         onComplete={markComplete}
+        onPrepare={() => setPage(nav.examPrep)}
       />
-    ) : role === "teacher" ? (
-      <TeacherDashboardPage classes={classes} onCreate={() => setShowCreate(true)} />
-    ) : (
-      <AdminDashboardPage />
     );
+  }
 
   return (
     <AppLayout
@@ -93,15 +163,11 @@ function AuthenticatedApp({ user, onLogout }: { user: AuthUser; onLogout: () => 
       user={user}
       page={page}
       darkMode={colorScheme === "dark"}
-      onLogout={async () => {
-        await authService.logout().catch(() => undefined);
-        onLogout();
-      }}
+      onLogout={onLogout}
       onPageChange={setPage}
       onThemeToggle={() => toggleColorScheme()}
     >
-      {schoolStructureError && <Alert color="red" mb="md" title={schoolStructureStrings.loadError} />}
-      {content}
+      {renderPage()}
       {showCreate && (
         <CreateAssignmentModal
           onClose={() => setShowCreate(false)}
@@ -114,37 +180,3 @@ function AuthenticatedApp({ user, onLogout }: { user: AuthUser; onLogout: () => 
     </AppLayout>
   );
 }
-
-function renderParentPage(
-  page: AppPage,
-  assignments: ReturnType<typeof useAssignments>["visibleItems"],
-  filter: "הכול" | AssignmentStatus,
-  setFilter: (filter: "הכול" | AssignmentStatus) => void,
-  complete: (id: string) => void,
-  loading: boolean,
-  error: string | null,
-  reload: () => void,
-  examState: ReturnType<typeof useExams>,
-  userId: string,
-) {
-  if (page === "משימות")
-    return (
-      <AssignmentsPage
-        assignments={assignments}
-        filter={filter}
-        onFilterChange={setFilter}
-        onComplete={complete}
-        loading={loading}
-        error={error}
-        onRetry={reload}
-      />
-    );
-  if (page === "מבחנים")
-    return <ExamsPage exams={examState.exams} loading={examState.loading} error={examState.error} />;
-  if (page === "לוח שנה") return <CalendarPage />;
-  if (page === "הודעות") return <MessagesPage userId={userId} />;
-  if (page === appStrings.settings) return <LearningRemindersPage />;
-  return <ParentDashboardPage />;
-}
-
-export default App;

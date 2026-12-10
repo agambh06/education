@@ -52,6 +52,12 @@ No dedicated backend skill is currently defined.
 When working on backend code, follow the existing backend architecture
 and the general principles in this file.
 
+- Group backend source by technical role under `backend/src/`, using
+  `routes/`, `services/`, `middleware/`, `policies/`, `stores/`, and `types/`.
+- Use simple kebab-case filenames such as `routes/exams.ts` and
+  `services/exams.ts`. Omit redundant role suffixes. Preserve tool-required
+  names and test discovery conventions such as `routes/exams.test.ts`.
+
 ## Full-stack tasks
 
 For tasks that modify both frontend and backend:
