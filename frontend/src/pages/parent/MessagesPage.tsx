@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Alert, Avatar, Box, Button, Group, Loader, Paper, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
+import { IconPlus, IconSend } from "@tabler/icons-react";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useMessages } from "../../hooks/useMessages";
 import { parentStrings } from "./strings";
@@ -10,7 +11,7 @@ function formatTime(value: string) {
 
 export function MessagesPage({ userId }: { userId: string }) {
   const [draft, setDraft] = useState("");
-  const { conversations, activeId, setActiveId, messages, loading, messagesLoading, sending, error, refresh, send } =
+  const { conversations, activeId, setActiveId, messages, loading, messagesLoading, sending, error, retry, send } =
     useMessages();
   const activeConversation = conversations.find((conversation) => conversation.id === activeId);
   const otherMember = activeConversation?.members[0]?.user;
@@ -29,10 +30,15 @@ export function MessagesPage({ userId }: { userId: string }) {
         eyebrow={parentStrings.messages.eyebrow}
         title={parentStrings.messages.title}
         description={parentStrings.messages.description}
+        action={
+          <Button leftSection={<IconPlus size={18} stroke={1.75} aria-hidden="true" />}>
+            {parentStrings.messages.newMessage}
+          </Button>
+        }
       />
       {error && (
         <Alert color="red" title={parentStrings.messages.error}>
-          <Button variant="subtle" size="xs" onClick={() => void refresh()}>
+          <Button variant="subtle" size="xs" onClick={retry}>
             {parentStrings.messages.retry}
           </Button>
         </Alert>
@@ -132,27 +138,32 @@ export function MessagesPage({ userId }: { userId: string }) {
                     })
                   )}
                 </Stack>
-                <form onSubmit={handleSubmit}>
-                  <Group mt="auto" wrap="nowrap">
-                    <TextInput
-                      placeholder={parentStrings.messages.compose}
-                      aria-label={parentStrings.messages.compose}
-                      value={draft}
-                      onChange={(event) => setDraft(event.currentTarget.value)}
-                      style={{ flex: 1 }}
-                      maxLength={5000}
-                    />
-                    <Button type="submit" loading={sending} disabled={!draft.trim()}>
-                      {parentStrings.messages.send}
-                    </Button>
-                  </Group>
-                </form>
               </>
             ) : (
               <Text c="dimmed" ta="center" p="md">
                 {parentStrings.messages.noConversation}
               </Text>
             )}
+            <form onSubmit={handleSubmit}>
+              <Group mt="auto" wrap="nowrap">
+                <TextInput
+                  placeholder={parentStrings.messages.compose}
+                  aria-label={parentStrings.messages.compose}
+                  value={draft}
+                  onChange={(event) => setDraft(event.currentTarget.value)}
+                  style={{ flex: 1 }}
+                  maxLength={5000}
+                />
+                <Button
+                  type="submit"
+                  aria-label={parentStrings.messages.send}
+                  loading={sending}
+                  disabled={!activeId || !draft.trim()}
+                >
+                  <IconSend size={18} stroke={1.75} aria-hidden="true" />
+                </Button>
+              </Group>
+            </form>
           </Stack>
         </SimpleGrid>
       </Paper>

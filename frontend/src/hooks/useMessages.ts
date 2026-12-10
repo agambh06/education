@@ -8,6 +8,7 @@ export function useMessages() {
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadedConversationId, setLoadedConversationId] = useState<string | null>(null);
+  const [messagesRefreshKey, setMessagesRefreshKey] = useState(0);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(false);
 
@@ -48,7 +49,10 @@ export function useMessages() {
     messagesService
       .listMessages(activeId)
       .then((items) => {
-        if (active) setMessages(items);
+        if (active) {
+          setMessages(items);
+          setError(false);
+        }
       })
       .catch(() => {
         if (active) setError(true);
@@ -59,7 +63,13 @@ export function useMessages() {
     return () => {
       active = false;
     };
-  }, [activeId]);
+  }, [activeId, messagesRefreshKey]);
+
+  const retry = () => {
+    setLoadedConversationId(null);
+    setMessagesRefreshKey((current) => current + 1);
+    void refresh();
+  };
 
   const send = async (body: string): Promise<boolean> => {
     if (!activeId || !body.trim()) return false;
@@ -87,5 +97,5 @@ export function useMessages() {
   };
 
   const messagesLoading = Boolean(activeId && loadedConversationId !== activeId);
-  return { conversations, activeId, setActiveId, messages, loading, messagesLoading, sending, error, refresh, send };
+  return { conversations, activeId, setActiveId, messages, loading, messagesLoading, sending, error, retry, send };
 }
