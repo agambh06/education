@@ -101,9 +101,6 @@ export function MessagesPage({ userId }: { userId: string }) {
                     <Text fw={700}>
                       {otherMember.firstName} {otherMember.lastName}
                     </Text>
-                    <Text c="dimmed" size="xs">
-                      {parentStrings.messages.conversationDetails}
-                    </Text>
                   </Box>
                 </Group>
                 <Stack gap="sm" style={{ flex: 1 }}>

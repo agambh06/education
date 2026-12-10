@@ -80,8 +80,6 @@ export const parentStrings = {
     search: "חיפוש הודעות",
     compose: "כתיבת הודעה...",
     send: "שליחת הודעה",
-    conversationDetails: "מתמטיקה · נועה כהן",
-    sampleReply: "תודה, נדאג לסיים את המשימה הערב.",
     loading: "טוען שיחות...",
     loadingMessages: "טוען הודעות...",
     empty: "אין שיחות להצגה עדיין.",
